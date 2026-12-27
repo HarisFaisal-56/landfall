@@ -1,0 +1,217 @@
+.wallet:where(.payment) {
+  --top: 84px;
+  & .routes button:disabled { opacity: 1; }
+  & .paymentReader {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  & .paymentProblem:not(:empty) {
+    margin: 10px 0;
+    font-size: 14px;
+    color: var(--bad);
+    overflow-wrap: anywhere;
+  }
+  & .uLine a { color: inherit; text-decoration: none; }
+  & .uLine a:hover, & .paymentAddress:hover { text-decoration: underline; }
+  & button.paymentAddress {
+    display: block;
+    min-height: 0;
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: inherit;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  & .uJourney > div { min-width: 0; }
+  & .uAmount small { flex: none; }
+  & .uButton, & #estimate { overflow-wrap: anywhere; }
+  & main { padding: 0; }
+  & :is(h1,h2) { letter-spacing: -.038em; font-weight: 620; line-height: 1.15; }
+  & h1 { font-size: clamp(30px,2.8cqw,39px); }
+  & h2 { font-size: 26px; }
+  & p { font-size: 16px; color: var(--sub); letter-spacing: -.013em; line-height: 1.54; font-weight: 445; }
+  & strong, & b { font-weight: 605; }
+  & .limitTotal strong { font-weight: 605; }
+  & button { font-family: inherit; }
+  & button:disabled { opacity: .5; cursor: default; }
+  & .uButton { border-radius: var(--control); display: flex; width: 100%; gap: 10px; font-size: 16px; min-height: 52px; color: var(--hotText); background: var(--hot); font-weight: 595; padding: 10px 14px; }
+  & .uButton.subtle { color: var(--accent); background: transparent; min-height: 44px; padding: 6px; margin: 7px 0 -10px; font-size: 15px; }
+  & .uButton.subtle:hover, & .uId:hover { background: var(--dry); }
+  & .uBox { border-radius: var(--radius); background: var(--panel); border: 1px solid var(--hair); box-shadow: var(--shadow); padding: var(--g); min-width: 0; }
+  & :is(.uTitle,.uLine,.uHint,.uEyebrow,.uSwitch,.uId,.uStatus,.uAmount,.uField) { display: flex; align-items: center; }
+  & .uFlow { max-width: 1020px; margin: auto; padding: clamp(32px,6.5vh,80px) 0 46px; }
+  & .uTitle { gap: 16px; margin: 0; }
+  & .uTitle button { border-radius: 50%; background: var(--panel); border: 1px solid var(--edge); width: 44px; height: 44px; flex-shrink: 0; }
+  & .uGrid { display: grid; grid-template-columns: minmax(0,42fr) minmax(0,51fr); align-items: center; gap: 7%; margin-top: clamp(34px,5.5vh,64px); }
+  & .uGrid>* { min-width: 0; }
+  & .uSource .allowance { padding: 25px 26px; }
+  & .uEyebrow { gap: 9px; font-size: 17px; font-weight: 510; color: var(--calm); }
+  & .uEyebrow svg { color: var(--accent); }
+  & .uAmount { gap: 12px; margin: 12px 0 3px; letter-spacing: -.035em; line-height: 1.15; font-size: min(63px,5.1cqw); font-variant-numeric: tabular-nums; font-weight: 575; }
+  & .uAmount>span { margin-left: -.04em; overflow-wrap: anywhere; }
+  & .uAmount em { color: var(--sub); font-style: normal; font-weight: 480; }
+  & .uAmount small { font-size: 16px; color: var(--sub); letter-spacing: -.01em; font-weight: 540; }
+  & .uId { font-size: 14px; color: var(--sub); font-weight: 510; gap: 9px; padding-inline: 10px; margin-left: -10px; border-radius: 10px; }
+  & .uSource .uBalance { margin-bottom: 32px; }
+  & .uForm { display: grid; gap: 25px; }
+  & .uForm label { display: block; color: var(--calm); font-size: 15px; font-weight: 545; margin-bottom: 9px; }
+  & .uField { height: 58px; gap: 10px; border: 1px solid var(--edge); border-radius: var(--control); padding: 0 15px; background: var(--paper); }
+  & .uField:focus-within { border-color: var(--meter); box-shadow: 0 0 0 3px color-mix(in srgb,var(--meter) 13%,transparent); }
+  & .uField input { font: 515 16px LedgerInter,Inter,sans-serif; min-width: 0; flex: 1; padding: 0; margin: 0; background: none; color: var(--ink); border: 0; outline: 0; letter-spacing: -.02em; }
+  & .uField button { font-size: 14px; gap: 6px; color: var(--accent); }
+  & .uField.uMoney { height: 86px; gap: 3px; padding-inline: 18px; }
+  & .uMoney input, & .uMoney>span { font-size: 39px; letter-spacing: -.034em; font-weight: 560; font-variant-numeric: tabular-nums; }
+  & .uMoney>b { font-size: 15px; color: var(--sub); }
+  & #moneyBox.bad { border: 1px solid var(--bad); background: var(--paper); }
+  & #problem:not(:empty) { font-size: 13px; line-height: 1.5; margin: 8px 0 0; color: var(--bad); }
+  & .uSwitch { font-size: 16px; gap: 11px; min-height: 44px; justify-content: start; width: 100%; }
+  & .uSwitch>span:first-child { width: 33px; height: 33px; background: var(--dry); border-radius: 100%; display: grid; place-items: center; }
+  & .uSwitch[aria-checked=true]>span:first-child { color: var(--accent); background: var(--chip); }
+  & .uTrack { margin-left: auto; border-radius: 30px; width: 44px; padding: 3px; background: #797f7a; }
+  & .uTrack:after { content: ''; width: 19px; height: 19px; border-radius: 50%; display: block; background: #fff; }
+  & .uSwitch[aria-checked=true] .uTrack { background: var(--hot); }
+  & .uSwitch[aria-checked=true] .uTrack:after { transform: translateX(19px); background: var(--hotText); }
+  & #estimate:not(:empty) { margin-top: 13px; background: var(--paper); border-radius: 12px; padding: 15px; }
+  & #estimate .uLine { padding: 0; min-height: 22px; }
+  & #estimate p { font-size: 13px; margin-top: 4px; }
+  & #estimate .loadingRow { display: flex; gap: 9px; align-items: center; color: var(--sub); }
+  & .uReview .uAmount { font-size: min(69px,calc(42cqw / var(--digits)),calc(610px / var(--digits))); }
+  & .uJourney { margin-top: 38px; position: relative; }
+  & .uJourney>div { display: flex; align-items: center; gap: 15px; }
+  & .uJourney>div+div { margin-top: 24px; }
+  & .uJourney:before { content: ''; left: 21px; top: calc(50% - 14px); height: 28px; position: absolute; border-left: 1px dashed var(--sub); }
+  & .uJourney svg { width: 43px; height: 43px; padding: 11px; border-radius: 50%; background: var(--panel); border: 1px solid var(--edge); }
+  & .uJourney>div+div svg { background: var(--chip); color: var(--accent); border-color: transparent; }
+  & .uJourney span { font-size: 14px; color: var(--sub); }
+  & .uJourney strong { display: block; font-size: 17px; margin-top: 2px; color: var(--ink); overflow-wrap: anywhere; font-weight: 540; }
+  & .uDetails { margin: 18px 0 24px; }
+  & .uLine { justify-content: space-between; gap: 12px; min-height: 49px; padding: 10px 0; font-size: 15px; color: var(--sub); }
+  & .uLine+.uLine { border-top: 1px solid var(--hair); }
+  & .uLine strong { text-align: right; overflow-wrap: anywhere; font-weight: 550; color: var(--ink); font-variant-numeric: tabular-nums; }
+  & .uHint { gap: 13px; padding: 17px 18px; font-size: 14px; font-weight: 490; color: var(--accent); background: var(--chip); border-radius: var(--control); margin-bottom: 30px; line-height: 1.47; }
+  & .uStatus { gap: 6px; color: var(--pos); }
+  & .uDisc { display: grid; place-items: center; width: 62px; height: 62px; border-radius: 50%; color: var(--accent); background: var(--chip); }
+  & .uDisc svg { stroke-width: 1.85; }
+  & .uDisc.uAmber, & .uHint.uAmber { color: var(--amber); background: var(--caution); }
+  & .uDisc.uRed { color: var(--bad); background: var(--danger); }
+  & .uStatus.uAmber { color: var(--amber); }
+  & .uStatus.uRed { color: var(--bad); }
+  & .uCenter { display: grid; place-items: center; padding: 34px 0; min-height: calc(100svh - var(--top)); }
+  & .uCenter>* { width: min(510px,100%); }
+  & .uCenter { grid-template-columns: minmax(0,1fr); }
+  & .uTicket { position: relative; overflow: hidden; }
+  & .uLead { text-align: center; }
+  & .uLead .uDisc { margin: 0 auto 16px; }
+  & .uLead h1 { font-size: 25px; font-weight: 590; letter-spacing: -.027em; }
+  & .uLead p { max-width: 360px; margin: 9px auto 0; font-size: 15px; }
+  & .uLead .uAmount { justify-content: center; font-size: min(53px,calc(600px / var(--digits))); gap: 10px; margin-top: 11px; }
+  & .uTicket .uDetails { margin: 10px 0 22px; }
+  & .uPerf { position: relative; overflow-x: clip; margin: 29px calc(-1 * var(--g)) 0; border-top: 1px dashed var(--edge); }
+  & .uPerf:before, & .uPerf:after { content: ''; position: absolute; top: -12px; width: 22px; height: 22px; border-radius: 50%; background: var(--paper); border: 1px solid var(--hair); }
+  & .uPerf:before { left: -13px; }
+  & .uPerf:after { right: -13px; }
+
+  @container(max-width:1050px) {
+    & { --g: 25px; }
+    & .uGrid { gap: 4%; grid-template-columns: minmax(0,44fr) minmax(0,52fr); }
+    & .uSource .allowance { padding: 19px; }
+    & .uSource .sessionHead { gap: 7px; }
+    & .uSource .sessionHead h2 { font-size: 14px; }
+    & .uSource .expiry { font-size: 12px; }
+    & .uSource .expiry svg { display: none; }
+    & .uSource .ticks { gap: 2px; }
+  }
+
+  @container(max-width:950px) {& {--top:75px}}
+
+  @container(max-width:760px) {
+    & { --g: 22px; --top: 69px; }
+    & h1 { font-size: 27px; }
+    & h2 { font-size: 22px; }
+    & p { font-size: 15px; }
+    & .uTitle { gap: 10px; }
+    & .uTitle button { width: 40px; height: 40px; min-height: 40px; }
+    & .uFlow { padding: 24px 0 28px; }
+    & .uGrid { display: flex; flex-direction: column; align-items: stretch; gap: 23px; margin-top: 26px; }
+    & .uSource .uBalance { margin: 0; }
+    & .uSource .uId { display: none; }
+    & .uEyebrow { font-size: 14px; gap: 7px; }
+    & .uEyebrow svg { width: 17px; }
+    & .uAmount { font-size: clamp(37px,10.7cqw,49px); gap: 8px; margin: 7px 0 0; }
+    & .uAmount small { font-size: 14px; }
+    & .uSource .allowance { margin-top: 16px; display: grid; align-items: center; grid-template-columns: 1fr auto; gap: 6px 12px; background: none; border: none; box-shadow: none; padding: 0; }
+    & .uSource .sessionHead { display: contents; }
+    & .uSource .sessionHead>svg, & .uSource .allowance p, & .uSource .ticks { display: none; }
+    & .uSource .sessionHead h2 { grid-column: 1; grid-row: 1; font-size: 13px; color: var(--sub); font-weight: 500; letter-spacing: -.01em; }
+    & .uSource .expiry { grid-column: 2; grid-row: 1; }
+    & .uSource .limitTotal { grid-column: 1; grid-row: 2; margin: 0; font-size: 13px; gap: 4px; }
+    & .uSource .limitTotal strong { font-size: 19px; }
+    & .uSource .ticks { display: flex; grid-column: 2; grid-row: 2; width: clamp(75px,28cqw,183px); gap: 1px; height: 10px; }
+    & .uSource .ticks i:nth-child(even) { display: none; }
+    & .uForm { gap: 19px; }
+    & .uForm label { font-size: 14px; }
+    & .uField { height: 52px; padding: 0 12px; gap: 7px; }
+    & .uField.uMoney { height: 67px; padding-inline: 13px; gap: 2px; }
+    & .uMoney input, & .uMoney>span { font-size: 30px; }
+    & .uMoney>b { font-size: 14px; }
+    & .uButton { min-height: 49px; font-size: 15px; }
+    & .uButton.subtle { min-height: 42px; font-size: 14px; margin-bottom: -6px; }
+    & #estimate:not(:empty) { padding: 12px; }
+    & .uDetails { margin: 12px 0 17px; }
+    & .uLine { font-size: 14px; min-height: 44px; }
+    & .uHint { font-size: 13px; margin-bottom: 20px; gap: 10px; padding: 14px; }
+    & .uReview .uAmount { font-size: min(48px,calc(95cqw / var(--digits))); }
+    & .uJourney { display: flex; gap: 16px; margin-top: 20px; justify-content: space-between; align-items: center; }
+    & .uJourney>div { max-width: 45%; }
+    & .uJourney>div+div { margin: 0; text-align: right; }
+    & .uJourney svg { display: none; }
+    & .uJourney:before { content: '→'; left: 48%; border: none; top: 7px; font-size: 20px; color: var(--sub); }
+    & .uJourney span { font-size: 13px; }
+    & .uJourney strong { font-size: 14px; margin-top: 1px; }
+    & .uCenter { padding: 28px 0; }
+    & .uDisc { width: 53px; height: 53px; }
+    & .uDisc svg { width: 27px; }
+    & .uLead .uAmount { font-size: min(42px,calc(100cqw / var(--digits))); margin-top: 7px; gap: 8px; }
+    & .uLead h1 { font-size: 23px; }
+    & .uLead p { font-size: 14px; }
+    & .uTicket .uDetails { margin: 8px 0 17px; }
+    & .uPerf { margin-top: 23px; }
+  }
+
+  @container(max-width:375px) {
+    & { --g: 16px; --top: 63px; }
+    & h1 { font-size: 24px; }
+    & .uLead h1 { font-size: 21px; }
+    & .uField button { font-size: 12px; }
+    & .uLine { font-size: 13px; }
+    & .uSwitch { font-size: 15px; }
+    & .uHint { font-size: 12px; }
+    & .uSource .limitTotal strong { font-size: 17px; }
+    & .uSource .limitTotal { font-size: 12px; }
+    & .uSource .ticks { width: 25cqw; }
+    & .uReview .uAmount { font-size: min(36px,calc(97cqw / var(--digits))); }
+  }
+  & .uForm { grid-template-columns: minmax(0,1fr); }
+  & .uForm>* { min-width: 0; }
+  & .uJourney>div>span { min-width: 0; }
+  & .uLine strong { min-width: 0; }
+
+  @container(max-width:760px) {
+    & .uSource .uBalance { position: relative; }
+    & .uSource .uId { position: absolute; top: -12px; right: -7px; font-size: 12px; display: flex; gap: 6px; }
+    & .uSource .limitTotal { gap: 4px; }
+  }
+
+  @container(max-width:350px) {
+    & .uSource .uId { font-size: 11px; }
+    & .uAmount small { font-size: 12px; }
+  }
+
+  @container(max-width:760px) {
+    & .uSource .uId { right: 0; padding-right: 3px; }
+  }
+}

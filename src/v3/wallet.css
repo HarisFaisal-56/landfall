@@ -1,0 +1,259 @@
+.wallet {
+  min-height: 100dvh;
+  position: relative;
+  isolation: isolate;
+  & :is(h1,h2,p) { margin: 0; }
+  & h1 { line-height: 1.05; }
+  & p { line-height: 1.55; }
+  & small { line-height: 1.5; }
+  & button:hover { filter: brightness(.93); }
+  & .theme { border-radius: 50%; }
+  & .sessionHead > svg { width: 26px; height: 26px; }
+  & button { font: inherit; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; color: inherit; background: none; border: 0; padding: 0; font-weight: 565; letter-spacing: -.018em; min-height: 44px; gap: 8px; transition: background .15s,color .15s,transform .14s; }
+  & button:active { transform: translateY(1px); }
+  & button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  & svg { stroke-width: 1.75; }
+  & .cap { border-bottom: 1px solid var(--hair); background: var(--panel); }
+  & :is(.topline,.routes,.utilities,.chain,.fundHead,.amountDisplay,.moneyActions,.sessionHead,.expiry,.limitTotal,.ticks,.recentHead,.transferStatus,.stampTime,.net) { display: flex; align-items: center; }
+  & .topline, & main { width: var(--width); margin: auto; }
+  & .topline { height: 83px; gap: clamp(34px,5.2cqw,85px); }
+  & .routes { height: 100%; gap: 32px; }
+  & .routes button { height: 100%; position: relative; color: var(--sub); font-size: 15px; }
+  & .routes button[aria-current] { color: var(--ink); font-weight: 640; }
+  & .routes button[aria-current]:after { content: ''; position: absolute; inset: auto 0 -1px; height: 2.5px; background: var(--accent); border-radius: 3px; }
+  & .utilities { margin-left: auto; gap: 15px; font-size: 14px; }
+  & .chain { font-size: 13px; gap: 9px; font-weight: 510; letter-spacing: -.008em; color: var(--calm); }
+  & .chain:before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--meter); box-shadow: 0 0 0 4px color-mix(in srgb,var(--meter) 10%,transparent); }
+  & .chain:after { content: ''; margin-left: 16px; height: 21px; width: 1px; background: var(--hair); }
+  & .theme { width: 44px; height: 44px; color: var(--calm); border: 0; }
+  & .secure { border: 1px solid var(--edge); padding: 0 16px; border-radius: var(--control); }
+  & main { padding: clamp(38px,6.3vh,78px) 0 38px; }
+  & .topBlock { display: grid; grid-template-columns: minmax(0,1fr) 40%; align-items: center; gap: 3.5%; margin-bottom: clamp(35px,5.8vh,70px); }
+  & .funds { min-width: 0; }
+  & .fundHead { gap: 3px; height: 30px; }
+  & .fundHead h1 { font-size: 17px; font-weight: 530; letter-spacing: -.02em; color: var(--calm); }
+  & .privacy { width: 44px; color: var(--sub); border-radius: 50%; }
+  & .amountDisplay { align-items: baseline; gap: 15px; margin: 13px 0 31px; line-height: 1.1; }
+  & .amountDisplay>span { font-size: clamp(56px,5.9cqw,82px); letter-spacing: -.029em; font-weight: 565; font-variant-numeric: tabular-nums lining-nums; margin-left: -.045em; }
+  & .amountDisplay em { font-style: normal; color: var(--sub); font-weight: 470; }
+  & .amountDisplay small { font-size: 18px; line-height: 1; font-weight: 550; color: var(--sub); letter-spacing: -.02em; }
+  & .moneyActions { gap: 12px; }
+  & .moneyActions button:not(.accountCopy) { border-radius: var(--control); min-width: clamp(125px,10.5cqw,155px); height: 50px; padding: 0 19px; font-size: 16px; font-weight: 590; }
+  & .moneyActions svg:not(.accountCopy svg) { stroke-width: 2; }
+  & .sendAction { background: var(--hot); color: var(--hotText); }
+  & .receiveAction { background: var(--panel); border: 1px solid var(--edge); }
+  & .accountCopy { font-size: 14px; font-weight: 495; gap: 10px; color: var(--sub); font-variant-numeric: tabular-nums; padding-inline: 12px; border-radius: 10px; }
+  & .allowance, & .recent { border: 1px solid var(--hair); box-shadow: var(--shadow); background: var(--panel); border-radius: var(--radius); }
+  & .allowance { padding: 28px 30px 25px; }
+  & .sessionHead { gap: 10px; }
+  & .sessionHead>svg { color: var(--accent); }
+  & .sessionHead h2 { font-size: 16px; font-weight: 610; letter-spacing: -.022em; }
+  & .expiry { margin-left: auto; gap: 6px; font-size: 13px; color: var(--sub); font-weight: 495; white-space: nowrap; }
+  & .limitTotal { align-items: baseline; gap: 7px; margin: 24px 0 14px; font-size: 15px; color: var(--sub); font-weight: 465; }
+  & .limitTotal strong { font-size: 36px; font-weight: 580; line-height: 1; letter-spacing: -.025em; color: var(--ink); }
+  & .ticks { gap: 4px; height: 18px; }
+  & .ticks i { flex: 1; height: 100%; background: var(--edge); border-radius: 1.6px; }
+  & .ticks i.used { background: var(--meter); }
+  & .allowance p { color: var(--sub); margin-top: 16px; font-size: 13.5px; line-height: 1.45; letter-spacing: -.01em; }
+  & .recent { padding: 0 32px 5px; }
+  & .recentHead { height: 84px; justify-content: space-between; }
+  & .recentHead h2 { font-weight: 605; letter-spacing: -.028em; font-size: 25px; }
+  & .recentHead button { color: var(--accent); font-size: 14px; font-weight: 575; }
+  & .recent ul { list-style: none; padding: 0; margin: 0; }
+  & .recent li, & .columns { display: grid; grid-template-columns: 55px 1fr 1.18fr 1.42fr .95fr 1.04fr; align-items: center; }
+  & .columns { font-size: 13px; line-height: 1; font-weight: 520; letter-spacing: -.005em; color: var(--sub); padding: 6px 0 16px; }
+  & .columns span:first-child { grid-column: span 2; }
+  & .columns span:last-child { text-align: right; }
+  & .recent li { min-height: 79px; border-top: 1px solid var(--hair); }
+  & .transferSymbol { display: grid; place-items: center; width: 39px; height: 39px; border-radius: 50%; background: var(--dry); }
+  & .inward .transferSymbol { background: var(--chip); color: var(--pos); }
+  & .transferSymbol svg { stroke-width: 2; }
+  & .kind { font-weight: 565; }
+  & .counterparty, & .stampTime, & .transferStatus { color: var(--calm); font-size: 14px; font-weight: 455; font-variant-numeric: tabular-nums; }
+  & .stampTime i { width: 3px; height: 3px; margin: 0 8px; background: var(--sub); border-radius: 50%; }
+  & .transferStatus { gap: 7px; }
+  & .transferStatus svg { color: var(--meter); }
+  & .net { justify-content: flex-end; font-variant-numeric: tabular-nums lining-nums; gap: 6px; font-size: 17px; font-weight: 595; letter-spacing: -.025em; }
+  & .inward .net { color: var(--pos); }
+  & .net small { color: var(--sub); font-size: 12px; font-weight: 505; letter-spacing: 0; }
+  & .noTx { display: grid; justify-items: center; gap: 8px; padding: 34px 10px 52px; border-top: 1px solid var(--hair); }
+  & .noTx p { color: var(--sub); font-size: 14px; }
+  @media(hover:hover){
+    & button:is(.theme,.privacy,.accountCopy,.secure,.receiveAction):hover { background: var(--soft); color: var(--ink); filter: none; }
+    & .routes button:hover, & .recentHead button:hover { color: var(--ink); }
+  }
+  @container (max-width:1150px){
+    & .topline { gap: 36px; }
+    & .allowance { padding: 24px; }
+    & .topBlock { grid-template-columns: minmax(0,1fr) 42%; }
+    & .ticks { gap: 3px; }
+    & .moneyActions button:not(.accountCopy) { min-width: 119px; }
+    & .accountCopy { padding-inline: 6px; }
+    & .sessionHead h2 { font-size: 15px; }
+    & .sessionHead { gap: 7px; }
+    & .recent { padding-inline: 25px; }
+  }
+  @container (max-width:950px){
+    & .topline { height: 74px; gap: 30px; }
+    & .routes { gap: 20px; }
+    & .chain:after { display: none; }
+    & .utilities { gap: 9px; }
+    & .secure { padding: 0 11px; }
+    & .topBlock { grid-template-columns: minmax(0,1fr) 43%; gap: 2%; }
+    & .allowance { padding: 20px 17px; }
+    & .sessionHead h2 { font-size: 14px; }
+    & .expiry { font-size: 12px; }
+    & .expiry svg { display: none; }
+    & .limitTotal { margin-top: 20px; }
+    & .limitTotal strong { font-size: 31px; }
+    & .ticks { height: 16px; }
+    & .allowance p { font-size: 13px; }
+    & .amountDisplay { gap: 8px; margin: 8px 0 22px; }
+    & .amountDisplay small { font-size: 15px; }
+    & .amountDisplay>span { font-size: 6.6cqw; }
+    & .moneyActions { gap: 8px; }
+    & .moneyActions button:not(.accountCopy) { height: 46px; min-width: 0; padding-inline: 16px; font-size: 14px; }
+    & .accountCopy { font-size: 12px; gap: 6px; }
+    & .recent { padding-inline: 20px; }
+    & .columns, & .recent li { grid-template-columns: 47px 1fr 1.15fr 1.4fr .95fr 1.14fr; }
+    & .counterparty, & .stampTime, & .transferStatus { font-size: 13px; }
+    & .kind, & .net { font-size: 15px; }
+    & .net { gap: 4px; }
+    & .stampTime i { margin-inline: 5px; }
+  }
+  @container (max-width:760px){
+    & .topline { gap: 8px; height: 68px; }
+    & .routes, & .secure span { display: none; }
+    & .utilities { gap: 0; }
+    & .chain { font-size: 11px; gap: 7px; margin-right: 8px; letter-spacing: -.01em; }
+    & .chain:before { width: 6px; height: 6px; box-shadow: 0 0 0 3px color-mix(in srgb,var(--meter) 10%,transparent); }
+    & .secure { width: 44px; border: 0; padding: 0; margin-right: -10px; }
+    & .secure svg { width: 18px; height: 18px; }
+    & main { padding: 29px 0 max(env(safe-area-inset-bottom),20px); }
+    & .topBlock { display: flex; flex-direction: column; gap: 22px; margin-bottom: 25px; align-items: stretch; }
+    & .funds { position: relative; }
+    & .fundHead { height: 24px; gap: 0; }
+    & .fundHead h1 { font-size: 15px; }
+    & .fundHead svg { width: 17px; }
+    & .accountCopy { position: absolute; top: -10px; right: -5px; font-size: 12px; }
+    & .amountDisplay { margin: 12px 0 22px; gap: 11px; }
+    & .amountDisplay>span { font-size: clamp(42px,13.55cqw,68px); letter-spacing: -.033em; }
+    & .moneyActions { gap: 11px; }
+    & .moneyActions button:not(.accountCopy) { flex: 1; min-width: 0; height: 49px; font-size: 16px; padding-inline: 6px; }
+    & .allowance { padding: 18px 18px 16px; }
+    & .sessionHead { gap: 8px; }
+    & .sessionHead h2 { font-size: 14px; letter-spacing: -.02em; }
+    & .sessionHead>svg { width: 21px; height: 21px; }
+    & .expiry { font-size: 12px; gap: 5px; }
+    & .expiry svg { display: block; width: 14px; }
+    & .limitTotal { margin: 17px 0 11px; font-size: 14px; gap: 6px; }
+    & .limitTotal strong { font-size: 28px; }
+    & .ticks { height: 13px; gap: 3px; }
+    & .allowance p { margin-top: 11px; font-size: 12px; }
+    & .recent { background: none; box-shadow: none; border: none; border-radius: 0; padding: 0; }
+    & .recentHead { height: 44px; margin-bottom: 5px; }
+    & .recentHead h2 { font-size: 21px; }
+    & .recentHead button { font-size: 13px; gap: 6px; }
+    & .columns, & .transferStatus { display: none; }
+    & .recent li { min-height: 73px; grid-template-columns: 50px 1fr auto; grid-template-rows: 1fr 1fr; row-gap: 3px; }
+    & .recent li:first-child { border-top: 0; }
+    & .transferSymbol { grid-column: 1; grid-row: 1/3; width: 38px; height: 38px; }
+    & .kind { grid-column: 2; grid-row: 1; align-self: end; font-size: 15px; }
+    & .counterparty { grid-column: 2; grid-row: 2; align-self: start; font-size: 12px; }
+    & .net { grid-column: 3; grid-row: 1; align-self: end; font-size: 16px; gap: 4px; }
+    & .stampTime { grid-column: 3; grid-row: 2; align-self: start; justify-content: end; font-size: 12px; }
+    & .stampTime, & .counterparty { color: var(--sub); }
+    & .net small { font-size: 11px; }
+  }
+  @container (max-width:375px){
+    & .topline { height: 62px; }
+    & .chain { font-size: 10px; margin-right: 1px; }
+    & .sessionHead h2 { font-size: 13px; }
+    & .expiry svg { display: none; }
+    & .allowance { padding-inline: 14px; }
+    & .moneyActions button:not(.accountCopy) { font-size: 14px; }
+    & .recent li { grid-template-columns: 44px 1fr auto; }
+    & .transferSymbol { width: 34px; height: 34px; }
+    & .stampTime, & .counterparty { font-size: 11px; }
+    & .net { font-size: 14px; }
+    & .net small { font-size: 10px; }
+    & .amountDisplay>span { font-size: 13.2cqw; }
+    & .ticks { gap: 2px; }
+  }
+
+  @container (max-width: 800px) {
+    & .theme svg { width: 17px; }
+  }
+  & main:focus { outline: none; }
+  & main.ledger { padding: 43px 0; }
+  & .activityBar, & .activityTitle, & .filters { display: flex; align-items: center; }
+  & .activityBar { justify-content: space-between; gap: 18px; margin-bottom: 30px; }
+  & .activityTitle { gap: 16px; }
+  & .activityTitle h1 { font-size: clamp(30px,2.8cqw,39px); letter-spacing: -.038em; font-weight: 620; line-height: 1.15; }
+  & .activityTitle button { border-radius: 50%; background: var(--panel); border: 1px solid var(--edge); width: 44px; height: 44px; flex-shrink: 0; }
+  & .filters { gap: 3px; background: var(--dry); border-radius: 13px; padding: 4px; }
+  & .filters button { padding: 0 19px; color: var(--calm); border: 1px solid transparent; font-size: 14px; font-weight: 540; border-radius: 10px; min-height: 38px; }
+  & .filters button[aria-pressed=true] { background: var(--panel); border-color: var(--hair); box-shadow: 0 1px 3px #0000000c; color: var(--ink); }
+  & .records { padding-top: 22px; }
+  & .ledger b { font-weight: 605; }
+  & .recent ul { overflow-wrap: anywhere; }
+  & .recent li { position: relative; }
+  & .receiptLink { position: absolute; inset: 0; }
+  & .receiptLink:focus-visible { outline: 2px solid var(--accent); }
+  & .receiptLink:hover { background: color-mix(in srgb,var(--ink) 3%,transparent); }
+  & button:disabled { cursor: default; opacity: .5; }
+  & .walletNote, & .funding { padding-block: 12px; font-size: 14px; color: var(--sub); }
+  & .funding { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; }
+  & .funding :is(a,button), & .walletNote button { color: var(--accent); font-weight: 595; }
+  & .walletToast {
+    position: fixed;
+    bottom: max(20px,env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: 90%;
+    padding: 14px 20px;
+    border: 1px solid #ffffff32;
+    border-radius: var(--control);
+    background: #21322a;
+    color: white;
+    font-size: 14px;
+    pointer-events: none;
+  }
+  & .limitTotal, & .moneyActions { flex-wrap: wrap; }
+  & .limitTotal, & .amountDisplay, & .net { min-width: 0; overflow-wrap: anywhere; }
+  & .amountDisplay .longAmount { font-size: clamp(26px,4.25cqw,54px); }
+  & .net small { flex: none; }
+  & .stampTime { flex-wrap: wrap; }
+  @container (min-width: 761px) {
+    & .records:has(li:nth-child(8)) li { min-height: 62px; }
+  }
+  @container (max-width: 760px) {
+    & .topline { width: calc(var(--width) + 20px); padding-inline: 10px; }
+    & main.ledger { padding: 24px 0 28px; }
+    & .activityBar { flex-direction: column; align-items: stretch; margin-bottom: 9px; }
+    & .activityTitle { gap: 10px; }
+    & .activityTitle h1 { font-size: 27px; }
+    & .activityTitle button { width: 40px; height: 40px; min-height: 40px; }
+    & .filters button { flex: 1; padding: 0 8px; min-height: 39px; }
+    & .records { padding: 0; }
+    & .amountDisplay .longAmount { font-size: clamp(25px,8.6cqw,44px); }
+    & .recent li:has(.longNet) { grid-template-columns: 44px minmax(82px,1fr) minmax(0,1.6fr); }
+    & .longNet { text-align: right; font-size: 14px; }
+  }
+  @container (max-width: 375px) {
+    & .activityTitle h1 { font-size: 24px; }
+    & .filters button { font-size: 13px; }
+  }
+  @container (max-width: 350px) {
+    & .topline { gap: 4px; }
+    & .chain { white-space: nowrap; }
+    & .fundHead h1 { font-size: 13px; }
+    & .accountCopy { font-size: 11px; padding-inline: 3px; }
+    & .amountDisplay>span { font-size: 12.4cqw; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    /* The legacy global 1ms transition otherwise animates even layout changes. */
+    &, & *, & *::before, & *::after { transition-property: none; }
+  }
+}

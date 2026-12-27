@@ -1,0 +1,26 @@
+.wallet:where(.payment) {
+  & .uQR { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 23px 20px 30px; }
+  & .uQR>div { width: min(100%,308px); border-radius: 14px; overflow: hidden; background: white; }
+  & .uQR>div>span { display: grid; place-items: center; aspect-ratio: 1; text-align: center; color: #041b14; }
+  & .uQR b { display: flex; align-items: center; gap: 9px; font-size: 16px; font-weight: 545; }
+  & .uQR b svg, & .uCopy svg { color: var(--accent); }
+  & .uShare p { margin: 13px 0 24px; }
+  & .uCopy { padding: 16px 18px; border-radius: var(--control); background: var(--paper); border: 1px solid var(--hair); width: 100%; justify-content: space-between; color: var(--sub); font-weight: 485; font-size: 14px; text-align: left; margin-bottom: 25px; }
+  & .uCopy strong { display: block; font-size: 18px; color: var(--ink); font-weight: 550; margin-top: 4px; }
+  & .uFine { display: flex; gap: 7px; margin: 18px auto 0; color: var(--sub); font: inherit; letter-spacing: inherit; font-size: 13px; min-height: 0; overflow-wrap: anywhere; max-width: 100%; }
+  & .uFine:hover, & .uFine:focus-visible { text-decoration: underline; }
+  & #shareOptions { margin-top: 16px; font-size: 14px; }
+  & #shareOptions a { color: var(--accent); overflow-wrap: anywhere; }
+  & #shareOptions label { display: block; margin: 16px 0 8px; }
+  & .uShare input[readonly] { width: 100%; margin-top: 8px; font-size: 16px; padding: 8px; }
+  @container(max-width:760px) {
+    & .uQR { gap: 6px; padding: 12px 0 16px; }
+    & .uQR>div { width: min(57cqw,234px); }
+    & .uQR b { font-size: 14px; }
+    & .uShare p { font-size: 14px; margin: 8px 0 15px; }
+    & .uReceive .uGrid { margin-top: 19px; gap: 16px; }
+    & .uCopy { font-size: 13px; margin-bottom: 18px; padding: 12px 14px; }
+    & .uCopy strong { font-size: 16px; }
+    & .uFine { font-size: 12px; margin-top: 14px; }
+  }
+}

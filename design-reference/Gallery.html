@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Landfall · Screen gallery</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eeefec;color:#171a19;font:15px/1.42 Inter,system-ui,sans-serif;letter-spacing:-.025em}main,header>div{width:min(94%,1630px);margin:auto}header{background:#fff;border-bottom:1px solid #dce0da}header>div,nav,.both,.logo,.set,footer{display:flex;align-items:center;gap:12px}header>div,nav,footer{justify-content:space-between}header>div{min-height:76px}.logo{font-size:24px;letter-spacing:-.05em;font-weight:700;gap:9px}.logo svg{width:32px;color:#075843}.logo span{font-size:14px;font-weight:500;letter-spacing:-.01em;color:#525b57;margin-left:13px;border-left:1px solid #ddd;padding-left:18px}select,button,header a{padding:0 15px;color:inherit;border:1px solid #d4dbd5;border-radius:10px;font:inherit;letter-spacing:inherit;background:#fff;cursor:pointer;font-weight:550;height:42px}header a{display:flex;align-items:center;color:white;background:#064f39;text-decoration:none;border:none;gap:12px}nav{padding:23px 0}button:hover,select:hover{border-color:#006141}.set{gap:1px;padding:3px;background:#dfe3df;border-radius:12px}.set button{background:none;border:0;height:36px;color:#4f5855}.set [aria-pressed=true]{background:white;color:#171a19;box-shadow:0 1px 6px #0001}select{width:min(45vw,320px)}.both{align-items:flex-start;gap:1.45%;justify-content:center}figure{margin:0;min-width:0}figure:first-child{width:76.47%}figure:last-child{width:22.08%}img{display:block;width:100%;height:auto;border:1px solid #dce0da;border-radius:14px;box-shadow:0 6px 15px #1111}figcaption{font-size:13px;color:#46534f;margin-bottom:8px;font-weight:540}footer{margin:23px auto 35px;color:#515a57;font-size:14px}footer a{color:#005540;font-weight:600}.turn button{font-size:20px;padding-inline:13px}.turn{display:flex;gap:7px}
+@media(max-width:720px){.logo span{display:none}nav{flex-wrap:wrap;gap:10px;padding:16px 0}select{width:100%;order:-1}.both{display:flex;flex-direction:column;align-items:center;gap:18px}figure:first-child{width:100%}figure:last-child{width:min(100%,390px)}footer{align-items:start;flex-direction:column}header a{font-size:13px;padding:0 12px}.logo{font-size:21px}.logo svg{width:27px}header>div{min-height:67px}}
+</style></head>
+<body><header><div><div class="logo"><svg viewBox="0 0 50 29" fill="currentColor"><path d="M10 8Q16 -2 28 2T50 2Q45 11 32 8T10 8M5 18Q11 8 24 12T46 12Q40 21 28 18T5 18M0 28Q6 18 20 22T42 22Q36 31 24 28T0 28"/></svg>Landfall<span>V3 screen gallery</span></div>
+<a id="open" href="Landfall-V3-Unified.html?export">Try this screen ↗</a></div></header>
+<main><nav><div class="turn"><button id="prev" aria-label="Previous screen">←</button><button id="next" aria-label="Next screen">→</button></div>
+<select aria-label="Screen" id="screen"></select><div class="set"><button id="light">Light</button><button id="dark">Dark</button></div></nav>
+<div class="both"><figure><figcaption>Desktop · 1440 × 900</figcaption><a target="_blank"><img id="desktop" width="1440" height="900" alt=""></a></figure><figure><figcaption>Mobile · 390 × 844</figcaption><a target="_blank"><img id="mobile" width="390" height="844" alt=""></a></figure></div>
+<footer><span>Open either image at full size. All balances and payments are simulated.</span><a href="Landfall-V3-Unified.html?export">Play the landing video ↗</a></footer></main>
+<script>
+const names=["Landing", "New account setup", "Account ready", "Dashboard", "Activity", "Send AUSD", "Pay with CTK", "Review payment", "Over limit", "Sending", "Payment settled", "Receive AUSD", "Payment received", "Locked", "Opening account", "Quote loading", "Payment failed", "Checking status", "Passkey cancelled", "Session expired", "Test funds added", "Invalid amount", "Connection error"],by=id=>document.getElementById(id),sel=by('screen')
+let mode='light'
+names.forEach((s,i)=>sel.add(new Option(String(i+1).padStart(2,0)+'   ·   '+s,i)))
+function draw(){
+ const k=sel.selectedIndex
+ for(let id of ['desktop','mobile']){const img=by(id);img.alt=names[k]+' · '+id+' · '+mode;img.src='Screens/'+id+'-'+mode+'-'+String(k).padStart(2,'0')+'.png';img.parentElement.href=img.src}
+ for(let id of ['light','dark'])by(id).setAttribute('aria-pressed',id===mode)
+ by('open').href='Landfall-V3-Unified.html?export&screen='+k+'&theme='+mode
+}
+function change(n){sel.selectedIndex=(sel.selectedIndex+n+names.length)%names.length;draw()}
+by('prev').onclick=()=>change(-1);by('next').onclick=()=>change(1);sel.onchange=draw
+for(let id of ['light','dark'])by(id).onclick=()=>{mode=id;draw()}
+document.addEventListener('keydown',e=>{if(e.target!==sel&&['ArrowLeft','ArrowRight'].includes(e.key))change(e.key==='ArrowLeft'?-1:1)})
+sel.selectedIndex=3;draw()
+</script></body></html>

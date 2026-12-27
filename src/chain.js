@@ -72,26 +72,45 @@ export async function agoraRate(tokens) {
  * Send AUSD and time it from the moment the signed transaction leaves the
  * device until the receipt is back.
  */
-export async function sendAusd(wallet, to, amount) {
+export async function sendAusd(wallet, to, amount, onBroadcast) {
   const t0 = performance.now();
   const hash = await wallet.writeContract({ address: AGORA.ausd, abi: erc20Abi, functionName: "transfer", args: [to, amount] });
-  const receipt = await publicClient.waitForTransactionReceipt({ hash, pollingInterval: 150 });
-  if (receipt.status !== "success") throw new Error("The transfer was reverted onchain.");
+  await paymentReceipt(hash, "transfer", onBroadcast);
   return { hash, ms: performance.now() - t0, received: amount };
+}
+
+async function paymentReceipt(hash, kind, onBroadcast) {
+  onBroadcast?.(hash);
+  const receipt = await publicClient.waitForTransactionReceipt({ hash, pollingInterval: 150 });
+  if (receipt.transactionHash && receipt.transactionHash.toLowerCase() !== hash.toLowerCase()) {
+    throw new Error("The transaction was replaced. Check the original receipt.");
+  }
+  if (receipt.status !== "success") {
+    const error = new Error("The " + kind + " was reverted onchain.");
+    error.reverted = true;
+    throw error;
+  }
+  return receipt;
 }
 
 /**
  * Pay with the pair's other token; Agora's Instant Settlement swaps it and
  * delivers AUSD straight to `to` in the same transaction.
  */
-export async function sendViaInstantSettlement(wallet, tokens, to, amountIn, slippageBps = 30n) {
+export async function sendViaInstantSettlement(wallet, tokens, to, amountIn, slippageBps = 30n, review) {
   const me = wallet.account.address;
   const allowance = await read(tokens.pair.other, erc20Abi, "allowance", [me, tokens.pair.address]);
   if (allowance < amountIn) {
+    review?.checkSession();
     const h = await wallet.writeContract({ address: tokens.pair.other, abi: erc20Abi, functionName: "approve", args: [tokens.pair.address, amountIn] });
-    await publicClient.waitForTransactionReceipt({ hash: h, pollingInterval: 150 });
+    const approval = await publicClient.waitForTransactionReceipt({ hash: h, pollingInterval: 150 });
+    if (approval.status !== "success") throw new Error("Token approval was reverted. No payment was submitted.");
   }
   const quoted = await quoteOtherToAusd(tokens, amountIn);
+  if (review) {
+    review.checkSession();
+    if (review.value !== quoted) throw new Error("The CTK rate changed. Review a new quote before paying.");
+  }
   const minOut = (quoted * (10000n - slippageBps)) / 10000n;
   const deadline = BigInt(Math.floor(Date.now() / 1000) + 300);
 
@@ -102,9 +121,8 @@ export async function sendViaInstantSettlement(wallet, tokens, to, amountIn, sli
     functionName: "swapExactTokensForTokens",
     args: [amountIn, minOut, [tokens.pair.other, AGORA.ausd], to, deadline],
   });
-  const receipt = await publicClient.waitForTransactionReceipt({ hash, pollingInterval: 150 });
-  if (receipt.status !== "success") throw new Error("The swap was reverted onchain.");
-  return { hash, ms: performance.now() - t0, received: quoted };
+  const receipt = await paymentReceipt(hash, "swap", review?.onBroadcast);
+  return { hash, ms: performance.now() - t0, received: quoted, logs: receipt.logs };
 }
 
 /**
