@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import ReceiveFlow from "./v3/ReceiveFlow";
 import PaymentFlow from "./v3/PaymentFlow";
 import { paymentRecipient } from "./payment";
@@ -7,7 +7,10 @@ import { signIn } from "./passkey";
 import Dashboard from "./v3/Dashboard";
 import useActivity from "./useActivity";
 import { tokenAmount } from "./activity";
-import Welcome from "./v3/Welcome";
+import AccessGate from "./v3/AccessGate";
+import AccessPanel from "./v3/AccessPanel";
+import Security from "./v3/Security";
+import PaymentView from "./v3/PaymentView";
 import {
   faucetWait,
   loadBalances,
@@ -30,11 +33,35 @@ const PAY_LINK_AT_LOAD = (() => {
 })();
 
 export default function App() {
-  const [pending, setPending] = useState(PAY_LINK_AT_LOAD);
-  // auth: { account, session, startedAt, spent, fresh }
   const [auth, setAuth] = useState(null);
-  const [notice, setNotice] = useState("");
-  const [screen, setScreen] = useState("home");
+  const [gate, setGate] = useState({ initial: "landing", pending: PAY_LINK_AT_LOAD });
+  const version = useRef(0);
+
+  function open(result, kind, prefill) {
+    const id = ++version.current;
+    setAuth({ ...result, id, startedAt: Date.now(), spent: 0n, fresh: kind === "create", prefill: prefill ?? gate.pending });
+    setGate({ initial: "landing" });
+  }
+
+  function close(next) {
+    setAuth(null);
+    setGate(next);
+  }
+
+  return auth ? <Wallet key={auth.id} auth={auth} setAuth={setAuth} close={close} open={open} />
+    : <AccessGate {...gate} onReady={open} />;
+}
+
+// Every sign-in gets a fresh subtree, including account-specific requests,
+// balances, history, drafts, copy feedback and allowance state.
+function Wallet({ auth, setAuth, close, open }) {
+  const [pending, setPending] = useState(auth.prefill);
+  const [screen, setScreen] = useState(auth.fresh ? "created" : "opening");
+  const [destination, setDestination] = useState(pending ? "send" : "home");
+  const [retry, setRetry] = useState(0);
+  const [funding, setFunding] = useState(null);
+  const draft = useRef(null);
+  const closed = useRef(false);
   const [tokens, setTokens] = useState(null);
   const [bal, setBal] = useState(null);
   const [gas, setGas] = useState("idle");
@@ -65,22 +92,38 @@ export default function App() {
     showToast(`First transaction confirmed ${seconds(performance.now())} after you opened ${APP_NAME}.`, 7000);
   }, [auth?.fresh, showToast]);
 
-  useEffect(() => {
+  useLayoutEffect(() => () => {
     login.current++;
     poll.current++;
-    setBusy("");
-    setBalanceError("");
-    setToast("");
-    setError("");
-    setHidden(false);
-    expectingFaucet.current = false;
-    lastAusd.current = null;
-    setGas("idle");
-    if (!me) {
-      setBal(null);
-      setTokens(null);
+  }, []);
+
+  function end(initial, replacement) {
+    if (closed.current) return;
+    closed.current = true;
+    login.current++;
+    poll.current++;
+    try {
+      auth.session.end();
+    } catch {
+      try { replacement?.result.session.end(); } catch { /* Both sessions are discarded below. */ }
+      close({ initial: "landing", notice: "Couldn’t verify session closure. Close this tab before continuing." });
+      return;
     }
-  }, [me]);
+    if (replacement) open(replacement.result, replacement.kind);
+    else close({ initial, expected: initial === "landing" ? undefined : me,
+      draft: initial === "expired" ? draft.current : null });
+  }
+
+  function lock() { end("locked"); }
+
+  function onPage(activity) {
+    setPending(null);
+    setScreen(activity ? "activity" : "home");
+  }
+
+  useEffect(() => {
+    if (screen === "ending") end("landing");
+  }, [screen]);
 
   // Token metadata. Retry until it loads: one RPC hiccup at startup shouldn't leave the app stuck on "…".
   useEffect(() => {
@@ -94,9 +137,9 @@ export default function App() {
           setTokens(t);
           setError("");
         })
-        .catch((e) => {
+        .catch(() => {
           if (stop) return;
-          setError(friendlyError(e));
+          setError("Couldn’t load account details. Retrying on Monad Testnet…");
           timer = setTimeout(attempt, 3000);
         });
     attempt();
@@ -104,19 +147,23 @@ export default function App() {
       stop = true;
       clearTimeout(timer);
     };
-  }, [me]);
+  }, [me, retry]);
 
   // Session expiry: wipe the signing key and send the user back to unlock.
   useEffect(() => {
     if (!auth) return;
-    const t = setTimeout(() => {
-      auth.session.end();
-      setAuth(null);
-      setScreen("home");
-      setNotice(`Your ${SESSION_MINUTES}-minute session ended, so the signing key was wiped from this tab. Unlock to keep going.`);
-    }, Math.max(0, auth.startedAt + SESSION_MS - Date.now()));
-    return () => clearTimeout(t);
-  }, [auth?.session, auth?.startedAt]); // eslint-disable-line react-hooks/exhaustive-deps
+    const check = () => {
+      if (Date.now() >= auth.startedAt + SESSION_MS) end("expired");
+    };
+    const t = setTimeout(() => end("expired"), Math.max(0, auth.startedAt + SESSION_MS - Date.now()));
+    document.addEventListener("visibilitychange", check);
+    window.addEventListener("pageshow", check);
+    return () => {
+      clearTimeout(t);
+      document.removeEventListener("visibilitychange", check);
+      window.removeEventListener("pageshow", check);
+    };
+  }, [auth.session, auth.startedAt]);
 
   const receiving = screen === "receive";
   const refresh = useCallback(async () => {
@@ -134,8 +181,8 @@ export default function App() {
       }
       lastAusd.current = b.ausd;
       setBal({ ...b, me });
-    } catch (e) {
-      if (request === poll.current) setBalanceError(lastAusd.current == null ? friendlyError(e)
+    } catch {
+      if (request === poll.current) setBalanceError(lastAusd.current == null ? "Couldn’t load your balance. Retrying on Monad Testnet…"
         : "Couldn’t refresh your balance. Showing the last successful update.");
     }
   }, [me, tokens, sync, showToast, receiving]);
@@ -168,22 +215,32 @@ export default function App() {
     });
   }, [bal, gas, me, refresh]);
 
-  function onReady(res, kind) {
-    setAuth({ ...res, startedAt: Date.now(), spent: 0n, fresh: kind === "create" });
-    setNotice("");
-    setScreen(pending ? "send" : "home");
-  }
+  // Account derivation is complete before setup. Network reads can fail
+  // independently and retry without creating another passkey.
+  useEffect(() => {
+    if (screen !== "opening") return;
+    if (bal && tokens) {
+      setScreen(destination === "start" && bal.ausd > 0n ? "home" : destination);
+      return;
+    }
+    if (error || balanceError) {
+      setScreen("offline");
+      return;
+    }
+    const timer = setTimeout(() => setScreen("offline"), 15000);
+    return () => clearTimeout(timer);
+  }, [screen, destination, bal, tokens, error, balanceError]);
 
-  function lock() {
-    auth?.session.end();
-    setAuth(null);
-    setBal(null);
-    setTokens(null);
-    setScreen("home");
-    setNotice("");
+  function retryOpening() {
+    setBalanceError("");
+    setError("");
+    if (!tokens) setRetry((n) => n + 1);
+    else refresh();
+    setScreen("opening");
   }
 
   async function faucet() {
+    if (closed.current || expectingFaucet.current || Date.now() >= auth.startedAt + SESSION_MS) return;
     const owner = login.current;
     setBusy("faucet");
     setError("");
@@ -191,7 +248,17 @@ export default function App() {
     try {
       const hash = await requestTestAusd(wallet);
       if (login.current !== owner) return;
-      record({ type: "faucet", amount: null, hash });
+      const receipt = await record({ type: "faucet", amount: null, hash });
+      if (login.current !== owner) return;
+      if (screen === "start") {
+        if (receipt) {
+          setFunding({ step: "funded", hash, total: receipt.amount });
+          setScreen("funded");
+        } else {
+          showToast("Request confirmed. Check Activity for the receipt.");
+          setScreen("home");
+        }
+      }
       const b = await loadBalances(me, tokens);
       if (login.current !== owner) return;
       poll.current++;
@@ -200,7 +267,7 @@ export default function App() {
       noteFirstTx();
     } catch (e) {
       if (login.current !== owner) return;
-      const msg = friendlyError(e);
+      const msg = friendlyError(e, "Couldn’t confirm the request. Check Activity before trying again.");
       setError(msg);
       if (msg === FAUCET_BUSY) {
         // Say exactly how long, read from the faucet contract itself.
@@ -224,7 +291,7 @@ export default function App() {
   /** Above the session's limits, ask for the passkey again before signing. */
   async function reconfirm() {
     const owner = login.current;
-    const res = await signIn();
+    const res = await signIn({ expected: me, remember: false });
     if (owner !== login.current || Date.now() >= auth.startedAt + SESSION_MS) {
       res.session.end();
       throw new Error("Your session ended. Unlock to continue.");
@@ -233,8 +300,13 @@ export default function App() {
       res.session.end();
       throw new Error("That passkey opens a different account. Use the one you're signed in with.");
     }
-    auth.session.end();
-    const next = { ...res, startedAt: Date.now(), spent: 0n, fresh: auth.fresh };
+    try {
+      auth.session.end();
+    } catch {
+      try { res.session.end(); } finally { end("landing"); }
+      throw new Error("Couldn’t renew the session.");
+    }
+    const next = { ...res, id: auth.id, startedAt: Date.now(), spent: 0n, fresh: auth.fresh };
     setAuth(next);
     return next;
   }
@@ -247,7 +319,28 @@ export default function App() {
     refresh();
   }
 
-  if (!auth) return <Welcome pending={pending} notice={notice} onReady={onReady} />;
+  if (screen === "created") return <AccessPanel page="created" me={me} primary={() => {
+    setDestination(pending ? "send" : "start");
+    setScreen("opening");
+  }} />;
+  if (screen === "opening" || screen === "offline") return <AccessPanel page={screen}
+    primary={retryOpening} secondary={() => onPage(false)} />;
+  if (screen === "start") return <AccessPanel page="start" balance={tokenAmount(bal.ausd, tokens.ausdDecimals)}
+    primary={faucet} secondary={() => onPage(false)} busy={busy && "Requesting…"}
+    disabled={bal.mon === 0n || bal.ausd > 0n}
+    problem={error || balanceError || (bal.mon === 0n && "Network fees aren’t covered yet. Skip to overview to add MON.")} />;
+  if (screen === "funded") return <PaymentView model={funding}
+    actions={{ home: () => onPage(false), lock, navigate: onPage }} />;
+  if (screen === "ending") return <AccessPanel page="ending" />;
+  if (screen === "security") return <Security me={me} hidden={hidden} onPage={onPage} onLock={lock}
+    session={{ spent: auth.spent, expiresAt: auth.startedAt + SESSION_MS, decimals: tokens?.ausdDecimals }}
+    onSignOut={() => setScreen("ending")} onSwitch={(result, kind) => {
+      if (Date.now() >= auth.startedAt + SESSION_MS || closed.current) {
+        try { result.session.end(); } finally { end("expired"); }
+        return;
+      }
+      end("landing", { result, kind });
+    }} />;
 
   const errorLine = error && (
     <p className="error floating" role="alert" onClick={() => setError("")}>
@@ -263,6 +356,7 @@ export default function App() {
         bal={bal}
         hidden={hidden}
         prefill={pending}
+        draft={draft}
         onPage={(activity) => { setPending(null); setScreen(activity ? "activity" : "home"); }}
         onLock={lock}
         reconfirm={reconfirm}
@@ -291,6 +385,7 @@ export default function App() {
         balanceError={balanceError}
         toast={toast}
         busy={busy}
+        onSecurity={() => setScreen("security")}
         onSend={() => setScreen("send")}
         onReceive={() => setScreen("receive")}
         onFaucet={faucet}

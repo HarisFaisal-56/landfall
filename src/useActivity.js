@@ -49,9 +49,13 @@ export default function useActivity(me, decimals, viewing) {
     if (entry.type !== "faucet" && entry.via !== "agora") return;
     try {
       const receipt = await publicClient.getTransactionReceipt({ hash: entry.hash });
-      if (current.current !== store || receipt.status !== "success") return;
+      if (current.current !== store || receipt.status !== "success" || receipt.transactionHash !== entry.hash) return;
       const units = receiptUnits(receipt.logs, AGORA.ausd, entry.to ?? me);
-      if (units > 0n) save(store, [{ ...row, amount: tokenAmount(units, decimals), exact: true }]);
+      if (units > 0n) {
+        const confirmed = { ...row, amount: tokenAmount(units, decimals), exact: true };
+        save(store, [confirmed]);
+        return confirmed;
+      }
     } catch {
       // Keep the confirmed receipt link even if the optional detail read fails.
     }

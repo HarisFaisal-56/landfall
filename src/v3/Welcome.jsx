@@ -1,34 +1,15 @@
-import { useState } from "react";
-import { createAccount, forgetCredential, passkeyError, passkeysSupported, savedCredential, signIn } from "../passkey";
+import { passkeysSupported, savedCredential } from "../passkey";
 import { shortAddr } from "../format";
 import { ArrowUpRight, Brand, Button, Fingerprint, V3Surface } from "./primitives";
 import BoatMedia from "./BoatMedia";
 import "./landing.css";
 
-export default function Welcome({ pending, notice, onReady }) {
-  const [busy, setBusy] = useState("");
-  const [error, setError] = useState("");
+export default function Welcome({ pending, notice, go }) {
   const hasSaved = !!savedCredential();
   const supported = passkeysSupported();
 
-  async function go(kind) {
-    setBusy(kind);
-    setError("");
-    try {
-      const res = kind === "create" ? await createAccount() : await signIn();
-      onReady(res, kind);
-    } catch (e) {
-      setError(passkeyError(e));
-    } finally {
-      setBusy("");
-    }
-  }
-
   const primary = hasSaved ? "signin" : "create";
   const secondary = hasSaved ? "create" : "signin";
-  const disabled = !!busy || !supported;
-  const waiting = "Waiting for your passkey…";
-
   return (
     <V3Surface>
       <main className="v3-landing">
@@ -49,26 +30,18 @@ export default function Welcome({ pending, notice, onReady }) {
           )}
           {!supported && (
             <p className="message" role="alert">
-              Passkeys need a secure page. Open this over https (or localhost on this computer).
+              Use a browser with passkey support over HTTPS or localhost. You need your original passkey to reopen an account.
             </p>
           )}
-          {error && <p className="message" role="alert">{error}</p>}
-          <div className="actions" aria-busy={!!busy}>
-            <Button variant="lime" disabled={disabled} onClick={() => go(primary)}>
+          <div className="actions">
+            <Button variant="lime" disabled={!supported} onClick={() => go(primary)}>
               {hasSaved && <Fingerprint />}
-              {busy === primary ? waiting : hasSaved ? "Unlock with passkey" : "Create account"}
+              {hasSaved ? "Unlock with passkey" : "Create account"}
               {!hasSaved && <ArrowUpRight />}
             </Button>
-            <Button
-              variant="outline"
-              disabled={disabled}
-              onClick={() => {
-                if (hasSaved) forgetCredential();
-                go(secondary);
-              }}
-            >
+            <Button variant="outline" disabled={!supported} onClick={() => go(secondary)}>
               {!hasSaved && <Fingerprint />}
-              {busy === secondary ? waiting : hasSaved ? "Create a new account instead" : "I already have an account"}
+              {hasSaved ? "Create a new account instead" : "I already have an account"}
             </Button>
           </div>
         </section>

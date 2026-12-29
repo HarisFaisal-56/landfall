@@ -64,6 +64,7 @@ test("production dashboard uses the passkey account, on-chain reads and local re
   });
   await page.goto(origin);
   await click("Create account");
+  await click("Continue");
   await page.getByText("$1,997.654321").waitFor();
   assert.equal(await page.getByRole("meter").getAttribute("aria-valuenow"), "100");
   assert.equal(await page.locator(".ticks .used").count(), 48);

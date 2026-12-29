@@ -1,0 +1,47 @@
+.wallet .allowance:has(.openSecurity) { position: relative; }
+.wallet .openSecurity { position: absolute; inset: 0; width: 100%; border-radius: inherit; }
+.wallet .allowance:has(.openSecurity:is(:hover,:focus-visible)) .sessionHead h2 { text-decoration: underline; text-underline-offset: 3px; }
+.wallet.access {
+  & main { padding-bottom: env(safe-area-inset-bottom); }
+  & .cap { padding-top: env(safe-area-inset-top); }
+  & .uCenter { padding-inline: max(env(safe-area-inset-left),env(safe-area-inset-right)); }
+  & .uAuthHead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 28px; }
+  & .uSteps { font-size: 13px; color: var(--sub); font-weight: 510; text-align: right; }
+  & .uSteps div { display: flex; gap: 4px; margin-top: 8px; }
+  & .uSteps i { display: block; border-radius: 6px; height: 4px; width: 40px; background: var(--edge); }
+  & .uSteps i:first-child, & .uSteps .complete { background: var(--meter); }
+  & h1 { font-size: 33px; overflow-wrap: anywhere; }
+  & .uAuth p { margin: 13px 0 28px; }
+  & .uStart { padding: 16px 18px; border-radius: var(--control); background: var(--paper); border: 1px solid var(--hair); width: 100%; color: var(--sub); font-weight: 485; font-size: 14px; margin-bottom: 25px; }
+  & .uStart .uAmount { margin: 3px 0 0; font-size: 32px; gap: 7px; color: var(--ink); }
+  & .uStart .uAmount small { font-size: 14px; }
+  & .uShimmer { height: 5px; border-radius: 4px; overflow: hidden; background: var(--dry); margin-bottom: 27px; }
+  & .uShimmer:after { content: ""; display: block; width: 44%; background: var(--meter); border-radius: 4px; height: 100%; }
+  & .manualAddress { width: 100%; padding: 10px; margin: 6px 0; font-size: 16px; }
+  & .security .uTitle { margin-bottom: 20px; }
+  & .security .uCopy { margin-bottom: 12px; }
+  & .security .allowance { padding: 0; border: none; box-shadow: none; }
+  & .security .sessionHead { flex-wrap: wrap; gap: 6px; }
+  & .security .sessionHead h2 { font-size: 15px; }
+  & .security .expiry { margin-left: auto; }
+  & .security .allowance p, & .security .securityInfo { margin: 10px 0 18px; font-size: 14px; }
+  & .security .limitTotal { flex-wrap: wrap; overflow-wrap: anywhere; }
+  & .securityAction { width: 100%; border-top: 1px solid var(--hair); justify-content: space-between; min-height: 50px; text-align: left; }
+  & .securityAction:last-child { color: var(--bad); }
+  & .security .uButton { margin-bottom: 18px; }
+  & .subtle + .subtle { margin-top: 12px; }
+  @container(max-width:760px) {
+    & h1 { font-size: 27px; }
+    & .uAuthHead { margin-bottom: 21px; }
+    & .uAuth p { margin: 12px 0 23px; }
+    & .uStart { font-size: 13px; margin-bottom: 18px; padding: 12px 14px; }
+    & .uStart .uAmount { font-size: 29px; margin-top: 7px; gap: 8px; }
+  }
+  @container(max-width:375px) {
+    & h1 { font-size: 24px; }
+  }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .wallet.access .uShimmer:after { animation: accessLoad 1.7s ease-in-out infinite alternate; }
+}
+@keyframes accessLoad { to { transform: translateX(128%); } }

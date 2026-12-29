@@ -79,7 +79,7 @@ export function duration(s) {
 }
 
 /** Wallet and RPC errors, rewritten as one line that says what to do. */
-export function friendlyError(e) {
+export function friendlyError(e, fallback) {
   const msg = String(e?.shortMessage || e?.details || e?.message || e);
   // viem puts a decoded custom error (e.g. MaxFrequencyExceeded) on a nested
   // ContractFunctionRevertedError, not in shortMessage, so look there too.
@@ -103,5 +103,6 @@ export function friendlyError(e) {
   if (/transfer amount exceeds balance|ERC20InsufficientBalance|InsufficientTokens/i.test(all))
     return "Not enough balance for that amount.";
   if (/fetch|network|timeout|Failed to fetch/i.test(msg)) return "Can't reach Monad right now. Check your connection and try again.";
+  if (fallback) return fallback;
   return msg.length > 180 ? msg.slice(0, 177) + "…" : msg;
 }

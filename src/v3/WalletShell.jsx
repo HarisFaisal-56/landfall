@@ -22,30 +22,30 @@ export function useWalletTheme() {
   return { dark, toggle };
 }
 
-export function Navigation({ full, navigate, dark, toggle, onLock, busy = false }) {
+export function Navigation({ full, navigate, dark, toggle, onLock, busy = false, compact = false }) {
   return (
     <header className="cap">
       <div className="topline">
         <Brand />
-        <nav className="routes" aria-label="Account">
+        {!compact && <nav className="routes" aria-label="Account">
           <button disabled={busy} aria-current={full === false ? "page" : undefined} onClick={() => navigate(false)}>Overview</button>
           <button disabled={busy} aria-current={full ? "page" : undefined} onClick={() => navigate(true)}>Activity</button>
-        </nav>
+        </nav>}
         <div className="utilities">
           <span className="chain">Monad Testnet</span>
           <button className="theme" onClick={toggle} aria-label="Switch theme" title="Switch theme">
             <Icon name={dark ? "Sun" : "Moon"} size={20} />
           </button>
-          <button className="secure" onClick={onLock} aria-label="Lock now" title="Lock now">
+          {!compact && <button className="secure" onClick={onLock} aria-label="Lock now" title="Lock now">
             <Icon name="LockKeyhole" size={17} /><span>Lock now</span>
-          </button>
+          </button>}
         </div>
       </div>
     </header>
   );
 }
 
-export function Session({ spent, decimals, expiresAt, hidden }) {
+export function Session({ spent, decimals, expiresAt, hidden, onSecurity }) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -71,6 +71,7 @@ export function Session({ spent, decimals, expiresAt, hidden }) {
         {Array.from({ length: 48 }, (_, i) => <i key={i} className={!concealed && i < data.ticks ? "used" : ""} />)}
       </div>
       <p>Larger payments require your passkey.</p>
+      {onSecurity && <button className="openSecurity" title="Account security" aria-label="Account security and session settings" onClick={onSecurity} />}
     </section>
   );
 }

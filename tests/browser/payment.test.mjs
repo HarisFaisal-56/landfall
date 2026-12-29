@@ -12,6 +12,7 @@ async function setup(t, viewport = sizes.desktop) {
   const update = (next) => page.evaluate((data) => Object.assign(window.paymentTest, data) && true, next);
   const writes = () => page.evaluate(() => window.paymentTest.writes);
   await button("Create account").click();
+  await button("Continue").click();
   await button("Send").click();
   const amount = page.getByLabel("Recipient gets", { exact: true });
   const recipient = page.getByLabel("Address or pay link");

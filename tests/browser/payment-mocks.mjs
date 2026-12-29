@@ -8,12 +8,25 @@ export { agoraRate, publicClient, quoteOtherToAusd, sendAusd, sendViaInstantSett
 const me = "0x" + "1".repeat(40);
 const hash = "0x" + "d".repeat(64);
 const state = window.paymentTest = { writes: [], prompts: 0, ended: 0, percent: 80, result: "wait" };
-const session = (address) => ({ account: { address }, session: { end: () => state.ended++ } });
-export const createAccount = async () => session(me);
-export const signIn = async () => {
-  state.prompts++;
+const session = (address) => ({ account: { address }, session: { end() {
+  state.ended++;
+  if (state.endError) throw Error("Internal session error");
+} } });
+async function authenticate() {
+  if (state.defer) await new Promise((resolve) => { state.resumeAuth = resolve; });
+  if (state.initError) throw Object.assign(Error("Internal initialization error"), { code: "INITIALIZATION_FAILED" });
+  if (state.failure) throw new DOMException("Internal authentication details", state.failure);
   if (state.reject) throw Error("Passkey cancelled");
   return session(state.wrong ? "0x" + "9".repeat(40) : me);
+}
+export const createAccount = async () => {
+  state.creations = (state.creations || 0) + 1;
+  return authenticate();
+};
+export const signIn = async (options) => {
+  state.prompts++;
+  state.discovery = options?.discover;
+  return authenticate();
 };
 export const savedCredential = () => null;
 export const forgetCredential = () => {};
@@ -24,11 +37,21 @@ export const loadTokens = async () => ({
   ausdDecimals: 6, ausdSymbol: "AUSD",
   pair: { address: "0x" + "5".repeat(40), other: "0x" + "6".repeat(40), otherSymbol: "CTK", otherDecimals: 6 },
 });
-export const loadBalances = async () => ({
-  ausd: state.empty ? 0n : 250000000n, other: 50000000n, approved: true, mon: 1n,
-});
+export const loadBalances = async (account) => {
+  if (state.readFailure) throw Error("Network unavailable");
+  if (state.delayRead && account === me) await new Promise((resolve) => { state.resumeRead = resolve; });
+  const first = account === me;
+  return { ausd: state.empty ? 0n : first ? 250000000n : 47000000n,
+    other: first ? 50000000n : 15000000n, approved: true, mon: 1n };
+};
 export const faucetWait = unexpected;
-export const requestTestAusd = unexpected;
+export const requestTestAusd = async () => {
+  if (!state.faucet) return unexpected();
+  state.writes.push(["requestFunds"]);
+  state.to = me;
+  state.result = "success";
+  return hash;
+};
 export const requestGasTopUp = unexpected;
 function unexpected() { throw Error("Unexpected request in payment test"); }
 

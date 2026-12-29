@@ -47,6 +47,7 @@ test("deep link survives sign-in and the URL is cleaned", async (t) => {
   });
   const click = (name) => page.getByRole("button", { name, exact: true }).click();
   await click("Create account");
+  await click("Continue");
   const recipient = page.getByPlaceholder("0x… address or pay link");
   await recipient.waitFor();
   assert.equal(await recipient.inputValue(), to);
@@ -82,6 +83,20 @@ test("deep link survives sign-in and the URL is cleaned", async (t) => {
   await click("Receive");
   await click("Amount and sharing options");
   assert.ok((await page.locator("#shareOptions a").innerText()) === address, "discoverable passkey recovers the address");
+  await click("Back to home");
+  await click("Account security and session settings");
+  await click("Switch or add account");
+  await click("Create another account");
+  await page.getByRole("heading", { name: "Account created" }).waitFor();
+  const second = await page.locator(".uCopy").getAttribute("title");
+  assert.notEqual(second, address);
+  await click("Continue");
+  await click("Account security and session settings");
+  await click("Sign out");
+  await click("Sign out");
+  await click("Unlock with passkey");
+  await click("Account security and session settings");
+  assert.equal(await page.locator(".uCopy").getAttribute("title"), second);
   assert.deepEqual(unexpected, []);
 });
 

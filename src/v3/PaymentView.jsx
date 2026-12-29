@@ -6,7 +6,7 @@ import { Navigation, Session, useWalletTheme } from "./WalletShell";
 import Icon from "./WalletIcon";
 import "./payment.css";
 
-function Amount({ text, unit = "AUSD", hidden }) {
+export function Amount({ text, unit = "AUSD", hidden }) {
   const [whole, cents] = text.split(".");
   return (
     <div className="uAmount" style={{ "--digits": hidden ? 8 : Math.max(8, text.length) }}>
@@ -120,24 +120,25 @@ function Entry({ model, actions, notify }) {
 
 function Review({ model, actions }) {
   const { step, over, remaining, me, to, total, swap, symbol, quote, busy, error } = model;
-  const pass = step === "confirm";
+  const expired = step === "expired";
+  const pass = step === "confirm" || expired;
   const requires = pass || over;
   const action = pass ? "Confirm with passkey" : over ? "Continue with passkey" : swap ? "Pay with " + symbol : "Send $" + total;
-  const message = requires
+  const message = expired ? "Your session ended. Confirm with your passkey to continue." : requires
     ? "This payment exceeds the $" + remaining + " remaining limit. Confirm with your passkey."
     : "Within your $" + remaining + " fingerprint-free limit.";
   return (
     <div className="uFlow">
       <Title back={actions.back} label={pass ? "review" : "payment"} busy={busy}>
-        {pass ? "Confirm with passkey" : "Review payment"}
+        {expired ? "Session expired" : pass ? "Confirm with passkey" : "Review payment"}
       </Title>
       <div className="uGrid">
         <section className="uReview">
           <div className="uEyebrow"><Icon name="ArrowUpRight" />Recipient gets</div>
           <Amount text={total} />
           <div className="uJourney">
-            <div><Icon name="WalletMinimal" size={19} /><span>From<strong><Address value={me} /></strong></span></div>
-            <div><Icon name="ArrowDownLeft" size={20} /><span>To<strong><Address value={to} /></strong></span></div>
+            <div><Icon name="WalletMinimal" size={19} /><span>From<strong>{expired ? shortAddr(me) : <Address value={me} />}</strong></span></div>
+            <div><Icon name="ArrowDownLeft" size={20} /><span>To<strong>{expired ? shortAddr(to) : <Address value={to} />}</strong></span></div>
           </div>
         </section>
         <div className="uBox">
@@ -148,7 +149,7 @@ function Review({ model, actions }) {
             <Line label="You pay">{swap ? quote.cost + " " + symbol : total + " AUSD"}</Line>
           </div>
           <div className={"uHint" + (requires ? " uAmber" : "")}>
-            <Icon name="Fingerprint" size={22} /><div>{message}</div>
+            <Icon name={expired ? "Clock3" : "Fingerprint"} size={22} /><div>{message}</div>
           </div>
           {error && <div className="paymentProblem" role="alert">{error}</div>}
           <button className="uButton" disabled={busy} onClick={actions.submit}>
@@ -168,27 +169,29 @@ function Ticket({ model, actions }) {
   const { step, to, total, hash, elapsed, swap, quote, symbol, error } = model;
   const pending = step === "sending";
   const received = step === "received";
-  const title = received ? "Payment received" : pending ? "Sending AUSD" : "Payment sent";
-  const description = received ? "The funds are now in your balance."
+  const funded = step === "funded";
+  const title = funded ? "Test funds added" : received ? "Payment received" : pending ? "Sending AUSD" : "Payment sent";
+  const description = funded ? "Your test AUSD is ready to use. It has no cash value." : received ? "The funds are now in your balance."
     : pending ? "Waiting for confirmation. Keep this payment open to avoid sending it twice." : "Your payment reached the recipient.";
   const status = (
     <span className={"uStatus" + (pending ? " uAmber" : "")}>
       <Icon name={pending ? "Clock3" : "CircleCheck"} size={17} />
-      {received ? "Settled" : pending ? "Pending" : "Settled in " + elapsed + " s"}
+      {received || funded ? "Settled" : pending ? "Pending" : "Settled in " + elapsed + " s"}
     </span>
   );
   return (
     <div className="uCenter">
       <section className="uBox uTicket" aria-live="polite">
         <div className="uLead">
-          <div className={"uDisc" + (pending ? " uAmber" : "")}><Icon name={received ? "ArrowDownLeft" : pending ? "Clock3" : "Check"} size={31} /></div>
+          <div className={"uDisc" + (pending ? " uAmber" : "")}><Icon name={funded ? "Plus" : received ? "ArrowDownLeft" : pending ? "Clock3" : "Check"} size={31} /></div>
           <h1>{title}</h1>
           <Amount text={total} />
           <p>{description}</p>
         </div>
         <div className="uPerf" />
         <div className="uDetails">
-          <Line label={received ? "From" : "To"}><Address value={received ? model.from : to} /></Line>
+          {funded ? <Line label="Source">Test funds</Line>
+            : <Line label={received ? "From" : "To"}><Address value={received ? model.from : to} /></Line>}
           <Line label="Network">Monad Testnet</Line>
           {swap && <Line label={pending ? "Estimated cost" : "Paid with"}>{quote.cost + " " + symbol}</Line>}
           <Line label="Status">{hash ? (
@@ -227,7 +230,7 @@ export default function PaymentView({ model, actions, children }) {
         <Navigation {...{ dark, toggle }} busy={busy || step === "sending"} onLock={actions.lock} navigate={actions.navigate} />
         <main tabIndex={-1} ref={main}>
           {children ?? (step === "entry" ? <Entry {...{ model, actions, notify }} />
-            : step === "review" || step === "confirm" ? <Review {...{ model, actions }} />
+            : step === "review" || step === "confirm" || step === "expired" ? <Review {...{ model, actions }} />
             : <Ticket {...{ model, actions }} />)}
         </main>
         {message && <div className="walletToast" role="status">{message}</div>}

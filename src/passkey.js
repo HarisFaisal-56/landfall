@@ -15,7 +15,8 @@ const STORE_KEY = "landfall.passkey.v1";
 export function savedCredential() {
   try {
     const raw = localStorage.getItem(STORE_KEY);
-    return raw ? JSON.parse(raw) : null;
+    const saved = raw ? JSON.parse(raw) : null;
+    return typeof saved?.credentialId === "string" && saved.credentialId ? saved : null;
   } catch {
     return null;
   }
@@ -29,44 +30,61 @@ function saveCredential(meta) {
   }
 }
 
-export function forgetCredential() {
+// Only commit a credential hint once its account has initialized and the
+// initiating view is still active. Never clear the old hint to show a picker.
+function initialize(res, options, metadata) {
   try {
-    localStorage.removeItem(STORE_KEY);
-  } catch {
-    /* ignore */
+    if (options.signal?.aborted) throw new DOMException("Cancelled", "AbortError");
+    const result = toAccount(res.prfOutput);
+    if (options.expected && options.expected !== result.account.address) {
+      result.session.end();
+      throw Object.assign(new Error("Different account"), { code: "ACCOUNT_MISMATCH" });
+    }
+    if (metadata) saveCredential(metadata);
+    return result;
+  } catch (error) {
+    if (error.code === "ACCOUNT_MISMATCH" || options.signal?.aborted) throw error;
+    throw Object.assign(new Error("Account initialization failed"), { code: "INITIALIZATION_FAILED" });
+  } finally {
+    res.prfOutput.fill(0);
   }
 }
 
 function toAccount(prfOutput) {
   const privateKey = deriveEvmPrivateKey(prfOutput);
-  prfOutput.fill(0);
-  const session = createSecp256k1SigningSession({ privateKey });
-  privateKey.fill(0);
-  return { account: toViemAccount(session, { nonceManager }), session };
+  try {
+    const session = createSecp256k1SigningSession({ privateKey });
+    try {
+      return { account: toViemAccount(session, { nonceManager }), session };
+    } catch (error) {
+      session.end();
+      throw error;
+    }
+  } finally {
+    privateKey.fill(0);
+  }
 }
 
 /** New account: one Face ID / fingerprint prompt (two on some devices). */
-export async function createAccount() {
+export async function createAccount(options = {}) {
   const label = `${APP_NAME} · ${new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`;
   const res = await createPasskeyWithPrfOutput({
+    timeout: 60000,
     rp: { id: window.location.hostname, name: APP_NAME },
     user: { name: label, displayName: label },
   });
-  saveCredential({ credentialId: res.credentialId, transports: res.transports, label });
-  return toAccount(res.prfOutput);
+  return initialize(res, options, { credentialId: res.credentialId, transports: res.transports, label });
 }
 
 /** Returning user. With no saved credential the device lists every Landfall passkey it has. */
-export async function signIn() {
-  const saved = savedCredential();
+export async function signIn(options = {}) {
+  const saved = options.discover ? null : savedCredential();
   const res = await getPasskeyPrfOutput({
+    timeout: 60000,
     rpId: window.location.hostname,
     credential: saved ? { credentialId: saved.credentialId, transports: saved.transports } : undefined,
   });
-  if (!saved || saved.credentialId !== res.credentialId) {
-    saveCredential({ credentialId: res.credentialId, label: saved?.label });
-  }
-  return toAccount(res.prfOutput);
+  return initialize(res, options, options.remember === false || saved?.credentialId === res.credentialId ? null : { credentialId: res.credentialId });
 }
 
 export function passkeyError(e) {
@@ -79,10 +97,11 @@ export function passkeyError(e) {
       case "CRYPTO_UNAVAILABLE":
         return "This browser can't run passkeys. Update it or try another browser.";
       default:
-        return `Passkey error: ${e.message}`;
+        break;
     }
   }
-  return String(e?.message || e);
+  if (e?.code === "ACCOUNT_MISMATCH") return "That passkey opens a different account.";
+  return "Couldn’t verify your passkey. Please try again.";
 }
 
 export function passkeysSupported() {

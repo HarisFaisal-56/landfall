@@ -67,6 +67,7 @@ async function receiver(t, browser) {
   } }));
   await page.goto(origin);
   await button(page, "Create account").click();
+  await button(page, "Continue").click();
   await page.getByText("$250.00").waitFor();
   await button(page, "Receive").press("Enter");
   await page.locator(".payCode").waitFor();
@@ -101,6 +102,7 @@ test("two wallets share, paste, review and authorize a payment before a verified
     Object.defineProperty(navigator, "clipboard", { value: { readText: async () => text } });
   }, link);
   await button(b, "Create account").click();
+  await button(b, "Continue").click();
   await button(b, "Send").click();
   await button(b, "Paste").press("Enter");
   await b.waitForFunction((value) => document.getElementById("addr").value === value, address);
@@ -165,6 +167,8 @@ test("manual clipboard fallback, wrong network, balance-only change, lock and sw
   await page.getByText(/Can’t confirm incoming/).waitFor({ state: "hidden" });
   assert.equal(await page.getByText("Payment received").count(), 0);
   await button(page, "Lock now").click();
+  await page.getByRole("heading", { name: "Account locked" }).waitFor();
+  await button(page, "Back to home").click();
   await page.locator(".v3-landing").waitFor();
   const checks = state.checks;
   await page.waitForTimeout(2400);
@@ -172,6 +176,7 @@ test("manual clipboard fallback, wrong network, balance-only change, lock and sw
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await button(page, "Create account").click();
+  await button(page, "Continue").click();
   await page.getByText("$251.00").waitFor();
   await button(page, "Receive").click();
   const second = await decodeQR(page);

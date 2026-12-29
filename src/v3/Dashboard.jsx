@@ -145,7 +145,7 @@ function Funding({ bal, gas, busy, onFaucet, copy }) {
 }
 
 export default function Dashboard({ full, onPage, hidden, toggleAmounts, onLock, history, retry,
-  me, bal, balanceError, decimals, spent, expiresAt, toast, onSend, onReceive, gas, busy, onFaucet }) {
+  me, bal, balanceError, decimals, spent, expiresAt, toast, onSend, onReceive, gas, busy, onFaucet, onSecurity }) {
   const { dark, toggle } = useWalletTheme();
   const [filter, setFilter] = useState("All");
   const [message, setMessage] = useState("");
@@ -181,7 +181,7 @@ export default function Dashboard({ full, onPage, hidden, toggleAmounts, onLock,
             <>
               <div className="topBlock">
                 <Funds {...{ me, bal, decimals, hidden, copy, onSend, onReceive }} toggle={toggleAmounts} />
-                <Session {...{ spent, decimals, expiresAt, hidden }} />
+                <Session {...{ spent, decimals, expiresAt, hidden, onSecurity }} />
               </div>
               {balanceError && <p className="walletNote" role="alert">{balanceError}</p>}
               <Funding {...{ bal, gas, busy, copy, onFaucet }} />

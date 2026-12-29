@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AGORA, SESSION_LIMIT_USD, SESSION_MINUTES } from "../config";
 import { allowance, receiptUnits, tokenAmount } from "../activity";
-import { friendlyError } from "../format";
+import { friendlyError, shortAddr } from "../format";
 import { passkeyError } from "../passkey";
 import { fundingError, paymentRecipient, paymentUnits, quotePayment, recipientError } from "../payment";
 import { agoraRate, loadBalances, publicClient, quoteOtherToAusd, sendAusd, sendViaInstantSettlement, walletFor } from "../chain";
@@ -34,13 +34,13 @@ function useQuote(enabled, value, tokens, refresh) {
   return enabled && result?.value === value && result.tokens === tokens && result.refresh === refresh ? result : null;
 }
 
-export default function PaymentFlow({ auth, tokens, bal, hidden, prefill, onPage, onLock, reconfirm, onSettled }) {
+export default function PaymentFlow({ auth, tokens, bal, hidden, prefill, draft, onPage, onLock, reconfirm, onSettled }) {
   const me = auth.account.address;
   const decimals = tokens.ausdDecimals;
   const symbol = tokens.pair?.otherSymbol || "CTK";
   const [to, setTo] = useState(prefill?.to ?? "");
   const [amount, setAmount] = useState(prefill?.amount ?? "");
-  const [swap, setSwap] = useState(false);
+  const [swap, setSwap] = useState(!!prefill?.swap && !!tokens.pair);
   const [touched, setTouched] = useState(!!prefill?.invalidAmount);
   const [invalidTo, setInvalidTo] = useState("");
   const [error, setError] = useState("");
@@ -66,6 +66,18 @@ export default function PaymentFlow({ auth, tokens, bal, hidden, prefill, onPage
   const quote = reviewed?.quote ?? result?.quote;
   const over = value != null && value > remaining;
   const invalidAmount = touched && !value;
+
+  // Keep only the unsigned review fields for a same-account restart.
+  // Never resume a submission or reuse a quote after authentication.
+  useLayoutEffect(() => {
+    if (!draft || !reviewed || busy || hidden || !["review", "confirm"].includes(step)) return;
+    draft.current = {
+      prefill: { to: reviewed.to, amount, swap },
+      view: { step: "expired", me: shortAddr(me), to: shortAddr(reviewed.to), total: tokenAmount(reviewed.value, decimals),
+        swap, quote: swap ? { ...reviewed.quote, label: "Reviewed rate" } : undefined, symbol },
+    };
+    return () => { draft.current = null; };
+  }, [draft, reviewed, busy, hidden, step, amount, swap, me, decimals, symbol]);
 
   function recipient(text) {
     clipboardRequest.current++;
