@@ -1,7 +1,7 @@
 // Replaced imports in the in-memory payment integration build only.
 // Keep the actual quote and submission helpers. No account keys or RPC transport.
 import { encodeAbiParameters, padHex, toEventSelector } from "viem";
-import { AGORA } from "../../src/config.js";
+import { AGORA, monadTestnet } from "../../src/config.js";
 import { publicClient } from "../../src/chain.js";
 export { agoraRate, publicClient, quoteOtherToAusd, sendAusd, sendViaInstantSettlement } from "../../src/chain.js";
 
@@ -38,11 +38,12 @@ export const loadTokens = async () => ({
   pair: { address: "0x" + "5".repeat(40), other: "0x" + "6".repeat(40), otherSymbol: "CTK", otherDecimals: 6 },
 });
 export const loadBalances = async (account) => {
+  state.reads = (state.reads || 0) + 1;
   if (state.readFailure) throw Error("Network unavailable");
   if (state.delayRead && account === me) await new Promise((resolve) => { state.resumeRead = resolve; });
   const first = account === me;
   return { ausd: state.empty ? 0n : first ? 250000000n : 47000000n,
-    other: first ? 50000000n : 15000000n, approved: true, mon: 1n };
+    other: state.other != null ? BigInt(state.other) : first ? 50000000n : 15000000n, approved: true, mon: 1n };
 };
 export const faucetWait = unexpected;
 export const requestTestAusd = async () => {
@@ -59,26 +60,33 @@ export function walletFor(account) {
   return {
     account,
     async writeContract({ functionName, args }) {
-      if (state.rejected) throw Error("User rejected payment");
+      if (state.rejected) throw Object.assign(Error("User rejected payment"), { code: 4001 });
       state.writes.push([functionName, ...args.map(String)]);
+      if (state.unknown) throw Error("Timeout with internal request parameters");
+      state.paid = args[1];
       state.to = functionName === "transfer" ? args[0] : args[3];
       return hash;
     },
   };
 }
-publicClient.getBlockNumber = unexpected;
+// Receive requests both reads concurrently. Stub both so a synchronous
+// failure in one cannot strand an actual transport promise in the other.
+publicClient.getChainId = async () => monadTestnet.id;
+publicClient.getBlockNumber = async () => 500n;
+publicClient.getLogs = async () => [];
 publicClient.readContract = async ({ functionName, args }) => {
-  if (functionName === "allowance") return 50000000n;
+  if (functionName === "allowance") return BigInt(state.other ?? 50000000);
   if (functionName !== "getAmountsOut") return unexpected();
   if (state.offline) throw Error("Network unavailable");
+  if (state.deferQuote) await new Promise((resolve) => { state.resumeQuote = resolve; });
   return [args[0], args[0] * BigInt(state.percent) / 100n];
 };
 function receipt() {
   const log = {
-    address: AGORA.ausd, data: encodeAbiParameters([{ type: "uint256" }], [12500000n]),
+    address: AGORA.ausd, data: encodeAbiParameters([{ type: "uint256" }], [state.paid ?? 12500000n]),
     topics: [toEventSelector("Transfer(address,address,uint256)"), padHex(me, { size: 32 }), padHex(state.to, { size: 32 })],
   };
-  return { transactionHash: hash, status: state.result, logs: [log] };
+  return { transactionHash: hash, status: state.result, logs: state.noLogs ? [] : [log] };
 }
 publicClient.waitForTransactionReceipt = async () => {
   if (state.result === "wait") await new Promise((resolve) => { state.resume = resolve; });

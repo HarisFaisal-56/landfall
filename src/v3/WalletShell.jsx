@@ -6,15 +6,18 @@ import { Brand, Fingerprint, useMediaQuery } from "./primitives";
 import Icon from "./WalletIcon";
 import "./wallet.css";
 
+let tabPreference;
+
 export function useWalletTheme() {
   const systemDark = useMediaQuery("(prefers-color-scheme: dark)");
   const [theme, setTheme] = useState(() => {
-    try { return localStorage.getItem("landfall.theme"); } catch { return null; }
+    try { return tabPreference ?? localStorage.getItem("landfall.theme"); } catch { return tabPreference; }
   });
   const dark = theme ? theme === "dark" : systemDark;
 
   function toggle() {
     const next = dark ? "light" : "dark";
+    tabPreference = next;
     setTheme(next);
     try { localStorage.setItem("landfall.theme", next); } catch { /* Private browsing */ }
   }

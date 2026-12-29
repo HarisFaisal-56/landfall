@@ -26,15 +26,18 @@ const SESSION_MS = SESSION_MINUTES * 60 * 1000;
 /* ---------------------------------------------------------------- utils */
 
 // Read the pay link once at load, outside React, so re-renders can't lose it.
-const PAY_LINK_AT_LOAD = (() => {
+const INITIAL_GATE = (() => {
   const found = paymentRecipient(window.location.href);
-  if (found) window.history.replaceState(null, "", window.location.pathname);
-  return found;
+  const requested = new URLSearchParams(window.location.search).has("to");
+  if (requested) window.history.replaceState(null, "", window.location.pathname);
+  return { initial: "landing", pending: found,
+    notice: requested && !found ? "This pay link isn’t supported. Ask for a new Landfall link." :
+      found?.invalidAmount ? "This link has an invalid amount. Confirm the amount with the recipient." : undefined };
 })();
 
 export default function App() {
   const [auth, setAuth] = useState(null);
-  const [gate, setGate] = useState({ initial: "landing", pending: PAY_LINK_AT_LOAD });
+  const [gate, setGate] = useState(INITIAL_GATE);
   const version = useRef(0);
 
   function open(result, kind, prefill) {
@@ -72,6 +75,7 @@ function Wallet({ auth, setAuth, close, open }) {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
+  const toastTimer = useRef();
   const lastAusd = useRef(null);
   const expectingFaucet = useRef(false);
   const firstTxShown = useRef(false);
@@ -82,7 +86,8 @@ function Wallet({ auth, setAuth, close, open }) {
 
   const showToast = useCallback((text, ms = 5000) => {
     setToast(text);
-    setTimeout(() => setToast((t) => (t === text ? "" : t)), ms);
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(""), ms);
   }, []);
 
   /** Time-to-first-transaction, measured from when this page started loading. */
@@ -93,6 +98,7 @@ function Wallet({ auth, setAuth, close, open }) {
   }, [auth?.fresh, showToast]);
 
   useLayoutEffect(() => () => {
+    clearTimeout(toastTimer.current);
     login.current++;
     poll.current++;
   }, []);
@@ -158,10 +164,13 @@ function Wallet({ auth, setAuth, close, open }) {
     const t = setTimeout(() => end("expired"), Math.max(0, auth.startedAt + SESSION_MS - Date.now()));
     document.addEventListener("visibilitychange", check);
     window.addEventListener("pageshow", check);
+    // A history restore can bring back the entire document, including refs.
+    window.addEventListener("pagehide", lock);
     return () => {
       clearTimeout(t);
       document.removeEventListener("visibilitychange", check);
       window.removeEventListener("pageshow", check);
+      window.removeEventListener("pagehide", lock);
     };
   }, [auth.session, auth.startedAt]);
 
@@ -191,13 +200,20 @@ function Wallet({ auth, setAuth, close, open }) {
     if (!me || !tokens) return;
     let timer;
     let active = true;
+    let reading = false;
     async function update() {
+      clearTimeout(timer);
+      if (reading || document.hidden) return;
+      reading = true;
       await refresh();
-      if (active) timer = setTimeout(update, 2000);
+      reading = false;
+      if (active && !document.hidden) timer = setTimeout(update, 2000);
     }
     update();
+    document.addEventListener("visibilitychange", update);
     return () => {
       active = false;
+      document.removeEventListener("visibilitychange", update);
       clearTimeout(timer);
       poll.current++;
     };
@@ -259,11 +275,8 @@ function Wallet({ auth, setAuth, close, open }) {
           setScreen("home");
         }
       }
-      const b = await loadBalances(me, tokens);
+      await refresh();
       if (login.current !== owner) return;
-      poll.current++;
-      lastAusd.current = b.ausd;
-      setBal({ ...b, me });
       noteFirstTx();
     } catch (e) {
       if (login.current !== owner) return;
@@ -342,18 +355,13 @@ function Wallet({ auth, setAuth, close, open }) {
       end("landing", { result, kind });
     }} />;
 
-  const errorLine = error && (
-    <p className="error floating" role="alert" onClick={() => setError("")}>
-      {error}
-    </p>
-  );
-
   if (screen === "send" && tokens && bal)
     return (
       <PaymentFlow
         auth={auth}
         tokens={tokens}
         bal={bal}
+        balanceError={balanceError}
         hidden={hidden}
         prefill={pending}
         draft={draft}
@@ -382,7 +390,7 @@ function Wallet({ auth, setAuth, close, open }) {
         gas={gas}
         history={history}
         retry={sync}
-        balanceError={balanceError}
+        balanceError={error || balanceError}
         toast={toast}
         busy={busy}
         onSecurity={() => setScreen("security")}
@@ -391,7 +399,6 @@ function Wallet({ auth, setAuth, close, open }) {
         onFaucet={faucet}
         onLock={lock}
       />
-      {errorLine}
     </>
   );
 }

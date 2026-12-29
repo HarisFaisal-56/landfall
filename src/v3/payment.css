@@ -16,6 +16,7 @@
     overflow-wrap: anywhere;
   }
   & .uLine a { color: inherit; text-decoration: none; }
+  & .paymentProblem a { color: var(--accent); }
   & .uLine a:hover, & .paymentAddress:hover { text-decoration: underline; }
   & button.paymentAddress {
     display: block;
@@ -29,7 +30,9 @@
   & .uJourney > div { min-width: 0; }
   & .uAmount small { flex: none; }
   & .uButton, & #estimate { overflow-wrap: anywhere; }
-  & main { padding: 0; }
+  & main { padding: 0 0 env(safe-area-inset-bottom); }
+  & .uLine a, & .paymentAddress { position: relative; }
+  & .uLine a::after, & .paymentAddress::after { content: ""; position: absolute; inset: -6px 0; }
   & :is(h1,h2) { letter-spacing: -.038em; font-weight: 620; line-height: 1.15; }
   & h1 { font-size: clamp(30px,2.8cqw,39px); }
   & h2 { font-size: 26px; }
@@ -62,6 +65,7 @@
   & .uField { height: 58px; gap: 10px; border: 1px solid var(--edge); border-radius: var(--control); padding: 0 15px; background: var(--paper); }
   & .uField:focus-within { border-color: var(--meter); box-shadow: 0 0 0 3px color-mix(in srgb,var(--meter) 13%,transparent); }
   & .uField input { font: 515 16px LedgerInter,Inter,sans-serif; min-width: 0; flex: 1; padding: 0; margin: 0; background: none; color: var(--ink); border: 0; outline: 0; letter-spacing: -.02em; }
+  & input::placeholder { color: var(--sub); opacity: 1; }
   & .uField button { font-size: 14px; gap: 6px; color: var(--accent); }
   & .uField.uMoney { height: 86px; gap: 3px; padding-inline: 18px; }
   & .uMoney input, & .uMoney>span { font-size: 39px; letter-spacing: -.034em; font-weight: 560; font-variant-numeric: tabular-nums; }

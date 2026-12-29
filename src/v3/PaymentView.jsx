@@ -44,7 +44,7 @@ function Address({ value }) {
 
 function Entry({ model, actions, notify }) {
   const { me, balance, session, hidden, to, amount, symbol, swap, quote, quoteError, pendingQuote,
-    invalidAmount, problem, invalidTo, validAmount, over, limit, error } = model;
+    invalidAmount, problem, invalidTo, validAmount, over, limit, error, balanceError, previous } = model;
 
   async function copy() {
     try {
@@ -68,6 +68,7 @@ function Entry({ model, actions, notify }) {
             </button>
           </div>
           <Session {...session} hidden={hidden} />
+          {balanceError && <div className="paymentProblem" role="alert">{balanceError}</div>}
         </div>
         <form className="uBox uForm" noValidate onSubmit={(e) => { e.preventDefault(); actions.review(); }}>
           <div>
@@ -100,7 +101,7 @@ function Entry({ model, actions, notify }) {
               <span><Icon name="Coins" size={18} /></span>{"Pay with " + symbol}<span className="uTrack" />
             </button>
             <div id="estimate" aria-live="polite">
-              {pendingQuote && <div className="loadingRow"><Icon name="LoaderCircle" /> Getting a quote…</div>}
+              {pendingQuote && <div className="loadingRow"><Icon name="LoaderCircle" />{" Getting a " + symbol + " quote…"}</div>}
               {swap && quote && <>
                 <Line label="Estimated cost">{"≈ " + quote.cost + " " + symbol}</Line>
                 <p>{quote.label + " · 1 AUSD ≈ " + quote.rate + " " + symbol}</p>
@@ -109,7 +110,13 @@ function Entry({ model, actions, notify }) {
             </div>
           </div>
           {error && <div className="paymentProblem" role="alert">{error}</div>}
-          <button type="submit" className="uButton" disabled={!validAmount || pendingQuote || !!quoteError}>
+          {previous && <div className="paymentProblem" role="alert">
+            A previous payment may have been sent. Check Activity
+            {previous !== "unknown" && <> or <a href={txUrl(previous)} target="_blank" rel="noreferrer">the receipt</a></>}
+            {" "}before sending again.
+            <button type="button" className="uButton subtle" onClick={actions.acknowledge}>I checked the previous payment</button>
+          </div>}
+          <button type="submit" className="uButton" disabled={!validAmount || pendingQuote || !!quoteError || !!previous || !!balanceError}>
             {pendingQuote ? "Getting quote…" : "Review payment"}<Icon name={pendingQuote ? "LoaderCircle" : "ArrowRight"} size={19} />
           </button>
         </form>
@@ -124,7 +131,8 @@ function Review({ model, actions }) {
   const pass = step === "confirm" || expired;
   const requires = pass || over;
   const action = pass ? "Confirm with passkey" : over ? "Continue with passkey" : swap ? "Pay with " + symbol : "Send $" + total;
-  const message = expired ? "Your session ended. Confirm with your passkey to continue." : requires
+  const message = expired ? "Your session ended. Confirm with your passkey to continue."
+    : model.hidden ? (requires ? "Confirm this payment with your passkey." : "Within your fingerprint-free limit.") : requires
     ? "This payment exceeds the $" + remaining + " remaining limit. Confirm with your passkey."
     : "Within your $" + remaining + " fingerprint-free limit.";
   return (
@@ -167,23 +175,32 @@ function Review({ model, actions }) {
 
 function Ticket({ model, actions }) {
   const { step, to, total, hash, elapsed, swap, quote, symbol, error } = model;
-  const pending = step === "sending";
+  const checking = step === "checking";
+  const pending = step === "sending" || checking;
+  const failed = step === "reverted";
   const received = step === "received";
   const funded = step === "funded";
-  const title = funded ? "Test funds added" : received ? "Payment received" : pending ? "Sending AUSD" : "Payment sent";
-  const description = funded ? "Your test AUSD is ready to use. It has no cash value." : received ? "The funds are now in your balance."
-    : pending ? "Waiting for confirmation. Keep this payment open to avoid sending it twice." : "Your payment reached the recipient.";
+  const [title, description] = {
+    funded: ["Test funds added", "Your test AUSD is ready to use. It has no cash value."],
+    received: ["Payment received", "The funds are now in your balance."],
+    sending: ["Sending AUSD", "Waiting for confirmation. Keep this payment open to avoid sending it twice."],
+    settled: ["Payment sent", "Your payment reached the recipient."],
+    checking: ["Still checking", "Confirmation is taking longer than usual. Check the status before sending again."],
+    reverted: ["Payment failed", "The payment reverted onchain. No AUSD was sent."],
+  }[step];
+  const tone = pending ? " uAmber" : failed ? " uRed" : "";
+  const state = pending ? "Pending" : failed ? "Failed" : "Settled";
   const status = (
-    <span className={"uStatus" + (pending ? " uAmber" : "")}>
-      <Icon name={pending ? "Clock3" : "CircleCheck"} size={17} />
-      {received || funded ? "Settled" : pending ? "Pending" : "Settled in " + elapsed + " s"}
+    <span className={"uStatus" + tone}>
+      <Icon name={pending ? "Clock3" : failed ? "CircleAlert" : "CircleCheck"} size={17} />
+      {step === "settled" ? "Settled in " + elapsed + " s" : state}
     </span>
   );
   return (
     <div className="uCenter">
       <section className="uBox uTicket" aria-live="polite">
         <div className="uLead">
-          <div className={"uDisc" + (pending ? " uAmber" : "")}><Icon name={funded ? "Plus" : received ? "ArrowDownLeft" : pending ? "Clock3" : "Check"} size={31} /></div>
+          <div className={"uDisc" + tone}><Icon name={funded ? "Plus" : received ? "ArrowDownLeft" : pending ? "Clock3" : failed ? "X" : "Check"} size={31} /></div>
           <h1>{title}</h1>
           <Amount text={total} />
           <p>{description}</p>
@@ -193,16 +210,17 @@ function Ticket({ model, actions }) {
           {funded ? <Line label="Source">Test funds</Line>
             : <Line label={received ? "From" : "To"}><Address value={received ? model.from : to} /></Line>}
           <Line label="Network">Monad Testnet</Line>
-          {swap && <Line label={pending ? "Estimated cost" : "Paid with"}>{quote.cost + " " + symbol}</Line>}
+          {swap && <Line label={pending || failed ? "Estimated cost" : "Paid with"}>{quote.cost + " " + symbol}</Line>}
           <Line label="Status">{hash ? (
             <a href={txUrl(hash)} target="_blank" rel="noreferrer" title="View receipt on MonadVision"
-              aria-label={(pending ? "Pending" : "Settled") + " · View receipt on MonadVision"}>{status}</a>
+              aria-label={state + " · View receipt on MonadVision"}>{status}</a>
           ) : status}</Line>
         </div>
         {error && <div className="paymentProblem" role="alert">{error}</div>}
-        <button className="uButton" onClick={pending ? actions.check : actions.home}>
-          {pending ? <><Icon name="RefreshCw" size={20} />Check status</> : <>Back to overview<Icon name="ArrowRight" size={19} /></>}
+        <button className="uButton" onClick={pending ? actions.check : failed ? actions.revisit : actions.home}>
+          {pending ? <><Icon name="RefreshCw" size={20} />Check status</> : <>{failed ? "Review payment" : "Back to overview"}<Icon name="ArrowRight" size={19} /></>}
         </button>
+        {failed && <button className="uButton subtle" onClick={actions.home}>Back to overview</button>}
       </section>
     </div>
   );
@@ -227,7 +245,7 @@ export default function PaymentView({ model, actions, children }) {
   return (
     <V3Surface theme={dark ? "dark" : "light"}>
       <div className="wallet payment">
-        <Navigation {...{ dark, toggle }} busy={busy || step === "sending"} onLock={actions.lock} navigate={actions.navigate} />
+        <Navigation {...{ dark, toggle }} busy={busy || step === "sending" || step === "checking"} onLock={actions.lock} navigate={actions.navigate} />
         <main tabIndex={-1} ref={main}>
           {children ?? (step === "entry" ? <Entry {...{ model, actions, notify }} />
             : step === "review" || step === "confirm" || step === "expired" ? <Review {...{ model, actions }} />

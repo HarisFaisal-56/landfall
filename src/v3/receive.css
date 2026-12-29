@@ -9,6 +9,8 @@
   & .uCopy strong { display: block; font-size: 18px; color: var(--ink); font-weight: 550; margin-top: 4px; }
   & .uFine { display: flex; gap: 7px; margin: 18px auto 0; color: var(--sub); font: inherit; letter-spacing: inherit; font-size: 13px; min-height: 0; overflow-wrap: anywhere; max-width: 100%; }
   & .uFine:hover, & .uFine:focus-visible { text-decoration: underline; }
+  & .uFine { position: relative; }
+  & .uFine::after { content: ""; position: absolute; inset: -9px 0; }
   & #shareOptions { margin-top: 16px; font-size: 14px; }
   & #shareOptions a { color: var(--accent); overflow-wrap: anywhere; }
   & #shareOptions label { display: block; margin: 16px 0 8px; }

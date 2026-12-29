@@ -22,7 +22,19 @@ export default function AccessGate({ initial, pending, expected, draft, notice, 
       job.controller.abort();
     }
   }
-  useLayoutEffect(() => invalidate, []);
+  useLayoutEffect(() => {
+    function leave() {
+      if (request.current) {
+        invalidate();
+        setPage(initial);
+      }
+    }
+    window.addEventListener("pagehide", leave);
+    return () => {
+      window.removeEventListener("pagehide", leave);
+      invalidate();
+    };
+  }, [initial]);
 
   function back() {
     invalidate();

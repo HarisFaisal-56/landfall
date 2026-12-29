@@ -13,11 +13,12 @@ export function tokenAmount(units, decimals, compact = false) {
 
 // A faucet balance delta can include unrelated deposits, and the swap quote
 // can differ from execution. Only count the receipt's AUSD paid to this target.
-export function receiptUnits(logs, token, target) {
+export function receiptUnits(logs, token, target, sender) {
   const events = parseEventLogs({ abi: [transfer], logs, strict: true });
   return events.reduce((sum, log) => {
     if (log.removed || log.address.toLowerCase() !== token.toLowerCase()
-      || log.args.to.toLowerCase() !== target.toLowerCase()) return sum;
+      || log.args.to.toLowerCase() !== target.toLowerCase()
+      || (sender && log.args.from.toLowerCase() !== sender.toLowerCase())) return sum;
     return sum + log.args.value;
   }, 0n);
 }

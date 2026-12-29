@@ -17,7 +17,23 @@
   font-display: swap;
 }
 
-/* Keep the V3 palette local while the authenticated screens use the existing theme. */
+/* V3 screens supply their own local fonts. Keep the document reset independent
+   of the former application shell and its theme. */
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: #023c26;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+}
+h1, h2 { margin: 0; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
 .v3 {
   --paper: #f7f7f4;
   --panel: #fff;

@@ -13,7 +13,9 @@
   & button:active { transform: translateY(1px); }
   & button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
   & svg { stroke-width: 1.75; }
-  & .cap { border-bottom: 1px solid var(--hair); background: var(--panel); }
+  & .cap { border-bottom: 1px solid var(--hair); background: var(--panel); padding-top: env(safe-area-inset-top); }
+  & .topline, & main { max-width: calc(100% - 2 * max(env(safe-area-inset-left),env(safe-area-inset-right))); }
+  & input { scroll-margin-block: 24px; }
   & :is(.topline,.routes,.utilities,.chain,.fundHead,.amountDisplay,.moneyActions,.sessionHead,.expiry,.limitTotal,.ticks,.recentHead,.transferStatus,.stampTime,.net) { display: flex; align-items: center; }
   & .topline, & main { width: var(--width); margin: auto; }
   & .topline { height: 83px; gap: clamp(34px,5.2cqw,85px); }
@@ -222,10 +224,14 @@
   }
   & .limitTotal, & .moneyActions { flex-wrap: wrap; }
   & .limitTotal, & .amountDisplay, & .net { min-width: 0; overflow-wrap: anywhere; }
-  & .amountDisplay .longAmount { font-size: clamp(26px,4.25cqw,54px); }
+  & .amountDisplay .longAmount { font-size: clamp(18px,calc((min(48cqw,630px) - 76px) / (var(--digits) * .58)),54px); }
+  & .amountDisplay small { flex: none; }
+  & .longNet { text-align: right; }
   & .net small { flex: none; }
   & .stampTime { flex-wrap: wrap; }
   @container (min-width: 761px) {
+    & .recent:has(.longNet) :is(li,.columns) { grid-template-columns: 47px .9fr 1.12fr 1.35fr .92fr 1.65fr; }
+    & .longNet { font-size: clamp(13px,1.35cqw,16px); }
     & .records:has(li:nth-child(8)) li { min-height: 62px; }
   }
   @container (max-width: 760px) {
@@ -237,9 +243,9 @@
     & .activityTitle button { width: 40px; height: 40px; min-height: 40px; }
     & .filters button { flex: 1; padding: 0 8px; min-height: 39px; }
     & .records { padding: 0; }
-    & .amountDisplay .longAmount { font-size: clamp(25px,8.6cqw,44px); }
+    & .amountDisplay .longAmount { font-size: clamp(17px,calc((min(90cqw,514px) - 56px) / (var(--digits) * .58)),44px); }
     & .recent li:has(.longNet) { grid-template-columns: 44px minmax(82px,1fr) minmax(0,1.6fr); }
-    & .longNet { text-align: right; font-size: 14px; }
+    & .longNet { font-size: clamp(12px,3.5cqw,14px); }
   }
   @container (max-width: 375px) {
     & .activityTitle h1 { font-size: 24px; }
@@ -251,9 +257,5 @@
     & .fundHead h1 { font-size: 13px; }
     & .accountCopy { font-size: 11px; padding-inline: 3px; }
     & .amountDisplay>span { font-size: 12.4cqw; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    /* The legacy global 1ms transition otherwise animates even layout changes. */
-    &, & *, & *::before, & *::after { transition-property: none; }
   }
 }

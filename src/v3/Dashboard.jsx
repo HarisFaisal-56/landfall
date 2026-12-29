@@ -19,7 +19,7 @@ function Funds({ me, bal, decimals, hidden, toggle, copy, onReceive, onSend }) {
         </button>
       </div>
       <div className="amountDisplay" aria-live="polite">
-        <span className={text.length > 9 ? "longAmount" : undefined}>
+        <span className={text.length > 9 ? "longAmount" : undefined} style={{ "--digits": text.length + 1 }}>
           {hidden ? "••••••" : !text ? "…" : <>{"$" + whole}<em>{"." + fraction}</em></>}
         </span>
         <small>AUSD</small>
@@ -57,7 +57,8 @@ function Transfer({ item, hidden, now }) {
       ) : <span className="stampTime">Time unavailable</span>}
       <span className="transferStatus">{item.hash && <Icon name="CircleCheck" size={16} />}{status}</span>
       <span className={!hidden && value.length > 10 ? "net longNet" : "net"}>
-        {hidden ? "••••" : value}
+        {hidden ? "••••" : value.length > 10 && value.includes(".")
+          ? <>{value.slice(0, value.indexOf("."))}<wbr />{value.slice(value.indexOf("."))}</> : value}
         <small>AUSD</small>
       </span>
       {item.hash && (
@@ -156,11 +157,14 @@ export default function Dashboard({ full, onPage, hidden, toggleAmounts, onLock,
     return () => clearTimeout(timeout);
   }, [message]);
 
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    main.current.focus({ preventScroll: true });
+  }, [full]);
+
   function navigate(activity) {
     setFilter("All");
     onPage(activity);
-    window.scrollTo(0, 0);
-    main.current.focus({ preventScroll: true });
   }
 
   async function copy() {

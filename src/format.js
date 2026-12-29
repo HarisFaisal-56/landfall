@@ -103,6 +103,6 @@ export function friendlyError(e, fallback) {
   if (/transfer amount exceeds balance|ERC20InsufficientBalance|InsufficientTokens/i.test(all))
     return "Not enough balance for that amount.";
   if (/fetch|network|timeout|Failed to fetch/i.test(msg)) return "Can't reach Monad right now. Check your connection and try again.";
-  if (fallback) return fallback;
-  return msg.length > 180 ? msg.slice(0, 177) + "…" : msg;
+  // Never surface arbitrary RPC, extension or wallet messages.
+  return fallback || "Couldn’t complete this request. Check your connection and try again.";
 }

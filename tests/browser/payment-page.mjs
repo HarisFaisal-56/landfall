@@ -23,7 +23,7 @@ export async function paymentPage(browser, options, integration = false) {
   const page = await localPage(browser, options);
   const css = readFileSync("dist/index.html", "utf8").match(/<link [^>]*href="[^"]+\.css"[^>]*>/)[0];
   if (!integration) await page.clock.setFixedTime(new Date("2026-12-21T11:00:00Z"));
-  await page.route(origin + "/fixture", (route) => route.fulfill({
+  await page.route((url) => url.origin === origin && url.pathname === "/fixture", (route) => route.fulfill({
     contentType: "text/html", body: '<!doctype html><meta charset="utf-8">' + css +
       '<div id="root"></div><script type="module" src="/fixture.js"></script>',
   }));

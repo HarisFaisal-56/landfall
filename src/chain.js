@@ -72,24 +72,26 @@ export async function agoraRate(tokens) {
  * Send AUSD and time it from the moment the signed transaction leaves the
  * device until the receipt is back.
  */
-export async function sendAusd(wallet, to, amount, onBroadcast) {
+export async function sendAusd(wallet, to, amount, onBroadcast, onSubmitting) {
   const t0 = performance.now();
+  onSubmitting?.();
   const hash = await wallet.writeContract({ address: AGORA.ausd, abi: erc20Abi, functionName: "transfer", args: [to, amount] });
-  await paymentReceipt(hash, "transfer", onBroadcast);
-  return { hash, ms: performance.now() - t0, received: amount };
+  const receipt = await paymentReceipt(hash, "transfer", onBroadcast);
+  return { hash, ms: performance.now() - t0, received: amount, logs: receipt.logs };
 }
 
 async function paymentReceipt(hash, kind, onBroadcast) {
   onBroadcast?.(hash);
   const receipt = await publicClient.waitForTransactionReceipt({ hash, pollingInterval: 150 });
-  if (receipt.transactionHash && receipt.transactionHash.toLowerCase() !== hash.toLowerCase()) {
+  if (receipt.transactionHash?.toLowerCase() !== hash.toLowerCase()) {
     throw new Error("The transaction was replaced. Check the original receipt.");
   }
-  if (receipt.status !== "success") {
+  if (receipt.status === "reverted") {
     const error = new Error("The " + kind + " was reverted onchain.");
     error.reverted = true;
     throw error;
   }
+  if (receipt.status !== "success") throw new Error("Confirmation unavailable.");
   return receipt;
 }
 
@@ -105,6 +107,7 @@ export async function sendViaInstantSettlement(wallet, tokens, to, amountIn, sli
     const h = await wallet.writeContract({ address: tokens.pair.other, abi: erc20Abi, functionName: "approve", args: [tokens.pair.address, amountIn] });
     const approval = await publicClient.waitForTransactionReceipt({ hash: h, pollingInterval: 150 });
     if (approval.status !== "success") throw new Error("Token approval was reverted. No payment was submitted.");
+    if (approval.transactionHash?.toLowerCase() !== h.toLowerCase()) throw new Error("Approval confirmation unavailable.");
   }
   const quoted = await quoteOtherToAusd(tokens, amountIn);
   if (review) {
@@ -115,6 +118,7 @@ export async function sendViaInstantSettlement(wallet, tokens, to, amountIn, sli
   const deadline = BigInt(Math.floor(Date.now() / 1000) + 300);
 
   const t0 = performance.now();
+  review?.onSubmitting?.();
   const hash = await wallet.writeContract({
     address: tokens.pair.address,
     abi: pairAbi,
@@ -157,6 +161,7 @@ export async function faucetWait() {
 export async function requestTestAusd(wallet) {
   const hash = await wallet.writeContract({ address: AGORA.ausdFaucet, abi: faucetAbi, functionName: "requestFunds", args: [wallet.account.address] });
   const receipt = await publicClient.waitForTransactionReceipt({ hash, pollingInterval: 150 });
-  if (receipt.status !== "success") throw new Error("The AUSD faucet refused the request. It may have a cooldown.");
+  if (receipt.transactionHash?.toLowerCase() !== hash.toLowerCase() || receipt.status !== "success")
+    throw new Error("The AUSD faucet refused the request. It may have a cooldown.");
   return hash;
 }

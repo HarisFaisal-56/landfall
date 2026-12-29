@@ -17,7 +17,7 @@ function harness(t, allowance, status = "success") {
   });
   t.mock.method(chain.publicClient, "waitForTransactionReceipt", async ({ hash }) => {
     calls.push("receipt:" + hash);
-    return { status };
+    return { status, transactionHash: hash };
   });
   const wallet = {
     account: { address: "sender" },

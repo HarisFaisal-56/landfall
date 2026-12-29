@@ -2,9 +2,6 @@
 .wallet .openSecurity { position: absolute; inset: 0; width: 100%; border-radius: inherit; }
 .wallet .allowance:has(.openSecurity:is(:hover,:focus-visible)) .sessionHead h2 { text-decoration: underline; text-underline-offset: 3px; }
 .wallet.access {
-  & main { padding-bottom: env(safe-area-inset-bottom); }
-  & .cap { padding-top: env(safe-area-inset-top); }
-  & .uCenter { padding-inline: max(env(safe-area-inset-left),env(safe-area-inset-right)); }
   & .uAuthHead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 28px; }
   & .uSteps { font-size: 13px; color: var(--sub); font-weight: 510; text-align: right; }
   & .uSteps div { display: flex; gap: 4px; margin-top: 8px; }

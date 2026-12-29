@@ -14,6 +14,8 @@ export function paymentRecipient(text) {
   if (!parsed || text.trim() === parsed.to) return parsed;
   const url = new URL(text);
   if (!["https:", "http:"].includes(url.protocol) || url.searchParams.getAll("to").length !== 1) return null;
+  if (url.username || url.password || [...url.searchParams.keys()].some((key) =>
+    /^(chain(id)?|network|currency|asset|token|contract|recipient|address)$/i.test(key))) return null;
   const amounts = url.searchParams.getAll("amount");
   if (amounts.length > 1 || (amounts.length && !paymentUnits(amounts[0], 6))) {
     return { to: parsed.to, amount: "", invalidAmount: true };

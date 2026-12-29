@@ -46,7 +46,9 @@ export default function useActivity(me, decimals, viewing) {
     if (!store || store.me !== me) return;
     const row = { ...entry, id: entry.hash, at: Date.now() };
     save(store, [row]);
-    if (entry.type !== "faucet" && entry.via !== "agora") return;
+    // Settled sends already have their verified amount. Only a faucet
+    // request still needs a separate receipt read to learn its payout.
+    if (entry.type !== "faucet") return;
     try {
       const receipt = await publicClient.getTransactionReceipt({ hash: entry.hash });
       if (current.current !== store || receipt.status !== "success" || receipt.transactionHash !== entry.hash) return;
