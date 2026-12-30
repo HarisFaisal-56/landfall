@@ -3,7 +3,8 @@
 import { encodeAbiParameters, padHex, toEventSelector } from "viem";
 import { AGORA, monadTestnet } from "../../src/config.js";
 import { publicClient } from "../../src/chain.js";
-export { agoraRate, publicClient, quoteOtherToAusd, sendAusd, sendViaInstantSettlement } from "../../src/chain.js";
+import { ledger } from "../ledger.mjs";
+export { agoraRate, estimateCtkFee, publicClient, loadEligibility, quoteOtherToAusd, sendAusd, sendViaInstantSettlement } from "../../src/chain.js";
 
 const me = "0x" + "1".repeat(40);
 const hash = "0x" + "d".repeat(64);
@@ -13,10 +14,11 @@ const session = (address) => ({ account: { address }, session: { end() {
   if (state.endError) throw Error("Internal session error");
 } } });
 async function authenticate() {
+  if (state.ledger) Object.assign(publicClient, ledger(AGORA.ausd, state.ledger));
   if (state.defer) await new Promise((resolve) => { state.resumeAuth = resolve; });
   if (state.initError) throw Object.assign(Error("Internal initialization error"), { code: "INITIALIZATION_FAILED" });
   if (state.failure) throw new DOMException("Internal authentication details", state.failure);
-  if (state.reject) throw Error("Passkey cancelled");
+  if (state.reject) throw new DOMException("Cancelled", "AbortError");
   return session(state.wrong ? "0x" + "9".repeat(40) : me);
 }
 export const createAccount = async () => {
@@ -31,19 +33,20 @@ export const signIn = async (options) => {
 export const savedCredential = () => null;
 export const forgetCredential = () => {};
 export const passkeysSupported = () => true;
-export const passkeyError = (e) => e.message;
+export { passkeyError } from "../../src/passkey.js";
 
 export const loadTokens = async () => ({
   ausdDecimals: 6, ausdSymbol: "AUSD",
-  pair: { address: "0x" + "5".repeat(40), other: "0x" + "6".repeat(40), otherSymbol: "CTK", otherDecimals: 6 },
+  pair: state.noPair ? null : { address: "0x" + "5".repeat(40), other: "0x" + "6".repeat(40), otherSymbol: "CTK", otherDecimals: 6 },
 });
 export const loadBalances = async (account) => {
   state.reads = (state.reads || 0) + 1;
   if (state.readFailure) throw Error("Network unavailable");
   if (state.delayRead && account === me) await new Promise((resolve) => { state.resumeRead = resolve; });
   const first = account === me;
-  return { ausd: state.empty ? 0n : first ? 250000000n : 47000000n,
-    other: state.other != null ? BigInt(state.other) : first ? 50000000n : 15000000n, approved: true, mon: 1n };
+  const ausd = state.ledger ? publicClient.balance(account) : state.empty ? 0n : first ? 250000000n : 47000000n;
+  return { ausd,
+    other: state.other === null ? null : BigInt(state.other ?? (first ? 50000000 : 15000000)), mon: BigInt(state.mon ?? 1) };
 };
 export const faucetWait = unexpected;
 export const requestTestAusd = async () => {
@@ -53,7 +56,7 @@ export const requestTestAusd = async () => {
   state.result = "success";
   return hash;
 };
-export const requestGasTopUp = unexpected;
+export const requestGasTopUp = async () => state.gasDisabled ? "unavailable" : unexpected();
 function unexpected() { throw Error("Unexpected request in payment test"); }
 
 export function walletFor(account) {
@@ -71,11 +74,25 @@ export function walletFor(account) {
 }
 // Receive requests both reads concurrently. Stub both so a synchronous
 // failure in one cannot strand an actual transport promise in the other.
-publicClient.getChainId = async () => monadTestnet.id;
+publicClient.getChainId = async () => state.chainId ?? monadTestnet.id;
+publicClient.getGasPrice = async () => 1n;
+publicClient.estimateContractGas = async ({ functionName }) => {
+  state.estimate = functionName;
+  return BigInt(state.fee ?? 1);
+};
 publicClient.getBlockNumber = async () => 500n;
+publicClient.getBlock = async () => ({ number: 500n });
 publicClient.getLogs = async () => [];
 publicClient.readContract = async ({ functionName, args }) => {
-  if (functionName === "allowance") return BigInt(state.other ?? 50000000);
+  if (functionName === "balanceOf") return 0n;
+  if (functionName === "allowance") return BigInt(state.allowance ?? state.other ?? 50000000);
+  if (functionName === "hasRole") {
+    if (state.roleError) throw Error("RPC failure");
+    const role = state.approved ?? true;
+    if (state.delayRole) await new Promise((resolve) => { state.resumeRole = resolve; });
+    return role;
+  }
+  if (functionName === "isPaused") return state.paused ?? false;
   if (functionName !== "getAmountsOut") return unexpected();
   if (state.offline) throw Error("Network unavailable");
   if (state.deferQuote) await new Promise((resolve) => { state.resumeQuote = resolve; });

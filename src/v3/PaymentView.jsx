@@ -71,6 +71,7 @@ function Entry({ model, actions, notify }) {
           {balanceError && <div className="paymentProblem" role="alert">{balanceError}</div>}
         </div>
         <form className="uBox uForm" noValidate onSubmit={(e) => { e.preventDefault(); actions.review(); }}>
+          {model.restored && <div role="status">Payment details restored. Review again before paying.</div>}
           <div>
             <label htmlFor="addr">Address or pay link</label>
             <div className="uField">
@@ -107,16 +108,19 @@ function Entry({ model, actions, notify }) {
                 <p>{quote.label + " · 1 AUSD ≈ " + quote.rate + " " + symbol}</p>
               </>}
               {quoteError && <div role="alert">{quoteError} <button type="button" onClick={actions.retry}>Retry</button></div>}
+              {model.blocker && <div className="paymentProblem" role="alert">{model.blocker}
+                {quote && <> <button type="button" onClick={actions.retry}>Retry</button></>}
+              </div>}
             </div>
           </div>
-          {error && <div className="paymentProblem" role="alert">{error}</div>}
+          {error && error !== model.blocker && <div className="paymentProblem" role="alert">{error}</div>}
           {previous && <div className="paymentProblem" role="alert">
             A previous payment may have been sent. Check Activity
             {previous !== "unknown" && <> or <a href={txUrl(previous)} target="_blank" rel="noreferrer">the receipt</a></>}
             {" "}before sending again.
             <button type="button" className="uButton subtle" onClick={actions.acknowledge}>I checked the previous payment</button>
           </div>}
-          <button type="submit" className="uButton" disabled={!validAmount || pendingQuote || !!quoteError || !!previous || !!balanceError}>
+          <button type="submit" className="uButton" disabled={!validAmount || pendingQuote || !!quoteError || !!previous || !!balanceError || !!model.blocker}>
             {pendingQuote ? "Getting quote…" : "Review payment"}<Icon name={pendingQuote ? "LoaderCircle" : "ArrowRight"} size={19} />
           </button>
         </form>
@@ -153,14 +157,15 @@ function Review({ model, actions }) {
           <h2>Payment details</h2>
           <div className="uDetails">
             <Line label="Network">Monad Testnet</Line>
-            {swap && <Line label={quote.label}>{"1 AUSD ≈ " + quote.rate + " " + symbol}</Line>}
-            <Line label="You pay">{swap ? quote.cost + " " + symbol : total + " AUSD"}</Line>
+            {swap && quote && <Line label={quote.label}>{"1 AUSD ≈ " + quote.rate + " " + symbol}</Line>}
+            <Line label="You pay">{swap ? (quote ? quote.cost + " " + symbol : "CTK · New quote required") : total + " AUSD"}</Line>
+            {model.needsApproval && <Line label="Token approval">Approve {quote.cost} CTK first</Line>}
           </div>
           <div className={"uHint" + (requires ? " uAmber" : "")}>
             <Icon name={expired ? "Clock3" : "Fingerprint"} size={22} /><div>{message}</div>
           </div>
-          {error && <div className="paymentProblem" role="alert">{error}</div>}
-          <button className="uButton" disabled={busy} onClick={actions.submit}>
+          {(model.blocker || model.balanceError || error) && <div className="paymentProblem" role="alert">{model.blocker || model.balanceError || error}</div>}
+          <button className="uButton" disabled={busy || !!model.blocker || !!model.balanceError} onClick={actions.submit}>
             <Icon name={requires ? "Fingerprint" : "ArrowUpRight"} size={20} />
             {busy ? "Waiting for passkey…" : action}
           </button>

@@ -13,6 +13,10 @@ Review the signed-out captures in ignored `test-results/`. Files ending in `-dif
 
 ## Full V3 review
 
+Phase 7.1 adds a deterministic ledger under `tests/ledger.mjs`. It supplies synthetic balances, decoded filters and raw receipt logs to the real history and Receive readers. The browser history suite checks independent contexts and session changes. The payment fixture also emulates permission reads and fee estimates. Only the account and receiver integration tests use Chrome’s virtual authenticator. No test authorizes live payment.
+
+Screen 11's in-memory comparison includes the explicit amount request label, plus icon and expanded hit target. Each variation gets a fresh page. The approved files, raw difference reports and zero-difference layout assertion are unchanged. The extended responsive suite includes CTK blockers, expired and restored reviews, prompt errors and partial history.
+
 For bounded concurrency, run `npm run build` followed by `node --test --test-concurrency=2 tests/browser/*.test.mjs`. This selects the same files as the package script. Run the unit suite separately.
 
 Dashboard and landing captures go directly under `test-results/`. The other suites use `phase-4/` through `phase-7/` with per-view CSVs and a `screens/` directory. The final suite adds quote loading, failed payment, checking status and invalid amount. For 02, 11 and 16 the suites report raw differences, then align the faucet wording, QR plus sharing label, or revert wording in the in-memory reference for a separate exact comparison. The on-disk HTML and PNGs remain unchanged.

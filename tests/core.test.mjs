@@ -60,7 +60,8 @@ test("pay links round trip on the active origin with an optional amount", (t) =>
 
 test("recognizes nested faucet errors and distinguishes approval and network errors", () => {
   assert.equal(friendlyError({ walk: () => ({ data: { errorName: "MaxFrequencyExceeded" } }) }), FAUCET_BUSY);
-  assert.match(friendlyError(new Error("APPROVED_SWAPPER")), /approve/);
+  assert.match(friendlyError({ walk: () => ({ data: { errorName: "AddressIsNotRole" } }) }), /approve/);
+  assert.doesNotMatch(friendlyError(new Error("Network error hasRole APPROVED_SWAPPER")), /approve/);
   assert.match(friendlyError(new Error("Failed to fetch")), /connection/);
 });
 

@@ -76,14 +76,14 @@ test("CTK cost uses each token's native units and verifies the final output", as
 test("both funding paths enforce the correct balance, gas and pair eligibility", () => {
   const direct = { value: 10n, via: "ausd" };
   const swap = { value: 10n, via: "agora", units: 500n };
-  const bal = { ausd: 10n, mon: 1n, approved: true, other: 500n };
+  const bal = { ausd: 10n, mon: 1n, approved: true, other: 500n, paused: false, allowance: 0n };
   assert.equal(fundingError(direct, tokens, bal), "");
   assert.equal(fundingError(swap, tokens, bal), "");
   assert.match(fundingError(direct, tokens, { ...bal, ausd: 9n }), /AUSD/);
   assert.match(fundingError(swap, tokens, { ...bal, other: 499n }), /CTK/);
   assert.match(fundingError(swap, tokens, { ...bal, mon: 0n }), /MON/);
   assert.match(fundingError(swap, tokens, { ...bal, approved: false }), /approved/);
-  assert.match(fundingError(swap, { pair: { paused: true } }, bal), /paused/);
+  assert.match(fundingError(swap, tokens, { ...bal, paused: true }), /paused/);
   assert.match(fundingError(swap, {}, bal), /unavailable/);
 });
 

@@ -9,6 +9,16 @@ test("deep link survives sign-in and the URL is cleaned", async (t) => {
   const page = await localPage(browser);
   const to = "0x" + "1".repeat(40);
   const url = `${origin}/?to=${to}&amount=12.50`;
+  const labels = [];
+  await page.exposeFunction("recordLabel", (name, displayName) => labels.push([name, displayName]));
+  await page.addInitScript(() => {
+    const create = navigator.credentials.create.bind(navigator.credentials);
+    navigator.credentials.create = (options) => {
+      const { name, displayName } = options.publicKey.user;
+      window.recordLabel(name, displayName);
+      return create(options);
+    };
+  });
   await page.goto(url);
   await page.getByText(/Someone asked you to pay \$12.50/).waitFor();
   assert.equal(page.url(), origin + "/");
@@ -36,6 +46,8 @@ test("deep link survives sign-in and the URL is cleaned", async (t) => {
     if (method === "eth_getBalance") result = "0xff";
     else if (method === "eth_chainId") result = "0x279f";
     else if (method === "eth_blockNumber") result = "0x123";
+    else if (method === "eth_getBlockByNumber" && params[0] === "finalized") result = { number: "0x123", transactions: [] };
+    else if (method === "eth_getLogs") result = [];
     else if (method === "eth_call") {
       const read = reads.get(params[0].data.slice(0, 10));
       result = read ? encodeAbiParameters([{ type: read[0] }], [read[1]]) : "0x";
@@ -60,7 +72,7 @@ test("deep link survives sign-in and the URL is cleaned", async (t) => {
 
   await click("Back to home");
   await click("Receive");
-  await click("Amount and sharing options");
+  await click("Request a specific amount");
   const address = await page.locator("#shareOptions a").innerText();
   const qr = page.getByRole("img", { name: "QR code with your pay link" });
   await qr.waitFor();
@@ -75,13 +87,13 @@ test("deep link survives sign-in and the URL is cleaned", async (t) => {
   await click("Lock now");
   await click("Unlock with passkey");
   await click("Receive");
-  await click("Amount and sharing options");
+  await click("Request a specific amount");
   assert.ok((await page.locator("#shareOptions a").innerText()) === address, "same passkey restores same address");
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await click("I already have an account");
   await click("Receive");
-  await click("Amount and sharing options");
+  await click("Request a specific amount");
   assert.ok((await page.locator("#shareOptions a").innerText()) === address, "discoverable passkey recovers the address");
   await click("Back to home");
   await click("Account security and session settings");
@@ -90,6 +102,12 @@ test("deep link survives sign-in and the URL is cleaned", async (t) => {
   await page.getByRole("heading", { name: "Account created" }).waitFor();
   const second = await page.locator(".uCopy").getAttribute("title");
   assert.notEqual(second, address);
+  assert.equal(labels.length, 2);
+  assert.notEqual(labels[0][0], labels[1][0]);
+  for (const [name, displayName] of labels) {
+    assert.equal(name, displayName);
+    assert.match(name, /^Landfall · Account [A-F0-9]{8}$/);
+  }
   await click("Continue");
   await click("Account security and session settings");
   await click("Sign out");

@@ -94,12 +94,12 @@ export function friendlyError(e, fallback) {
   if (/MaxFrequencyExceeded|0x20e5bc67/i.test(all)) return FAUCET_BUSY;
   if (/MaxAllowedExceeded/i.test(all)) return "This account already holds as much test AUSD as Agora's faucet gives out.";
   if (revertName === "InsufficientFunds") return "Agora's test-dollar faucet is empty right now. Try again later.";
-  if (/AddressIsNotRole|APPROVED_SWAPPER/i.test(all))
+  if (/AddressIsNotRole/i.test(revertName))
     return "Agora hasn't approved this account for Instant Settlement yet. Send in AUSD instead.";
   if (/PairIsPaused/i.test(all)) return "Agora's Instant Settlement pair is paused right now. Send in AUSD instead.";
   if (/InsufficientOutputAmount|InsufficientLiquidity/i.test(all)) return "The rate moved or liquidity is low. Try a smaller amount.";
   if (/insufficient funds|exceeds the balance of the account|gas required exceeds/i.test(msg))
-    return "This account has no MON for network fees yet. Add a little from the MON faucet, then try again.";
+    return "Network fees aren’t covered. Add test MON from Overview.";
   if (/transfer amount exceeds balance|ERC20InsufficientBalance|InsufficientTokens/i.test(all))
     return "Not enough balance for that amount.";
   if (/fetch|network|timeout|Failed to fetch/i.test(msg)) return "Can't reach Monad right now. Check your connection and try again.";

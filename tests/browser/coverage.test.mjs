@@ -17,6 +17,13 @@ const variants = {
   empty: [3, { bal: { ausd: 0n, mon: 0n }, history: { items: [] } }],
   masked: [3, { hidden: true }], exhausted: ["security", { session: { spent: 100000000n, decimals: 6, expiresAt: Date.UTC(2026,11,21,11,12) } }],
   quoteError: [6, { quote: null, quoteError: "Couldn’t get a quote in time. Try again or pay with AUSD." }],
+  eligibility: [6, { balance: "0.00", blocker: "Insufficient CTK. You have 0 CTK and need 25.6 CTK. Network fees aren’t covered. Add test MON from Overview. This account isn’t approved for Agora Instant Settlement. Use AUSD instead." }],
+  partial: [4, { history: { partial: true, more: true, searching: true, items: [] } }],
+  failedHistory: [4, { history: { partial: true, error: "Some activity couldn’t be verified. Showing available records.", items: [] } }],
+  permission: [7, { needsApproval: true, swap: true, quote: { cost: "25.60", rate: "1.024", label: "Live rate" } }],
+  expiredSwap: [19, { swap: true }],
+  restored: [5, { restored: true }],
+  authError: [8, { error: "We couldn’t complete authentication. Please try again." }],
   pending: [5, { previous: "0x" + "e".repeat(64) }],
   delayed: [17, { error: "Confirmation unavailable. Check status or open the receipt before sending again." }],
   share: [11, {}], retry: [11, { notice: "Can’t confirm incoming payments yet. Retrying on Monad Testnet…" }],
@@ -43,7 +50,8 @@ function inspect({ contrast }) {
       (!node.matches("input,svg,main") && node.scrollWidth > node.clientWidth + 1)) problems.push(name);
     if (node.matches("button,a,input") && !(node.textContent.trim() || node.ariaLabel || node.labels?.length))
       problems.push("unlabelled " + name);
-    if (node.matches("button") && !node.matches(".paymentAddress,.uFine") &&
+    if (node.matches(".uFine") && rect.height < 44) problems.push("request amount target");
+    if (node.matches("button") && !node.matches(".paymentAddress") &&
         (rect.width < 24 || rect.height < 24)) problems.push("target " + name);
     if (node.matches("button")) {
       // Range excludes transparent pseudo-elements expanding touch targets.

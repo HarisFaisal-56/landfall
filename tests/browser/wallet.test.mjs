@@ -21,10 +21,12 @@ test("production dashboard uses the passkey account, on-chain reads and local re
   let address;
   let balance = 1997654321n;
   let requests = 0;
+  let log;
   await page.route("https://**", (route) => {
     const { id, method, params } = route.request().postDataJSON();
     let result;
-    if (method === "eth_getBalance") {
+    if (method === "eth_chainId") result = "0x279f";
+    else if (method === "eth_getBalance") {
       address = params[0];
       result = "0xff";
     } else if (method === "eth_call") {
@@ -40,7 +42,7 @@ test("production dashboard uses the passkey account, on-chain reads and local re
       const { topics, address: token } = params[0];
       const recipient = padHex(address, { size: 32 }).toLowerCase();
       if (topics[2]?.toLowerCase() === recipient) {
-        result = [{
+        result = balance === 1997654321n ? [] : [log = {
           address: token, blockNumber: "0x122", logIndex: "0x0", transactionIndex: "0x0",
           blockHash: hash, transactionHash: hash, removed: false,
           topics: [toEventSelector("Transfer(address,address,uint256)"), padHex(sender, { size: 32 }), recipient],
@@ -48,8 +50,12 @@ test("production dashboard uses the passkey account, on-chain reads and local re
         }];
       } else if (topics[1]?.toLowerCase() === recipient) result = [];
       else { blocked.push(method); return route.abort(); }
+    } else if (method === "eth_getTransactionReceipt" && params[0] === hash) {
+      result = { transactionHash: hash, status: "0x1", logs: [log], transactionIndex: "0x0",
+        blockHash: hash, blockNumber: "0x122", from: sender, to: log.address };
     } else if (method === "eth_getBlockByNumber") {
-      result = { timestamp: "0x67580ba0", number: "0x122", transactions: [] };
+      const head = balance === 1997654321n ? "0x123" : "0x124";
+      result = { timestamp: "0x67580ba0", number: params[0] === "finalized" ? head : "0x122", hash, transactions: [] };
     } else {
       blocked.push(method);
       return route.abort();

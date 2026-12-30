@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AGORA, SESSION_LIMIT_USD, SESSION_MINUTES } from "../config";
+import { AGORA, monadTestnet, SESSION_LIMIT_USD, SESSION_MINUTES } from "../config";
 import { allowance, receiptUnits, tokenAmount } from "../activity";
-import { friendlyError, shortAddr } from "../format";
+import { friendlyError } from "../format";
+import { unsignedDraft } from "../paymentDraft";
 import { passkeyError } from "../passkey";
 import { paymentNotice, setPaymentNotice } from "../paymentNotice";
 import { fundingError, paymentRecipient, paymentUnits, quotePayment, recipientError } from "../payment";
-import { agoraRate, loadBalances, publicClient, quoteOtherToAusd, sendAusd, sendViaInstantSettlement, walletFor } from "../chain";
+import { agoraRate, estimateCtkFee, loadBalances, loadEligibility, publicClient, quoteOtherToAusd, sendAusd, sendViaInstantSettlement, walletFor } from "../chain";
 import PaymentView from "./PaymentView";
 
 const sessionEnd = (auth) => auth.startedAt + SESSION_MINUTES * 60000;
@@ -13,25 +14,39 @@ const invalid = "Enter a positive amount like 12.50 using a decimal point.";
 // UI freshness only. The pair's exact output is still checked before signing.
 const quoteLifetime = 60000;
 
-function useQuote(enabled, value, tokens, refresh) {
+function useQuote(enabled, value, tokens, me, to, other, refresh) {
   const [result, setResult] = useState(null);
   useEffect(() => {
     setResult(null);
     if (!enabled || !value || !tokens.pair) return;
     let active = true;
-    const key = { value, tokens, refresh };
+    const key = { value, tokens, me, to, other, refresh };
     const deadline = setTimeout(() => {
       active = false;
       setResult({ ...key, error: "Couldn’t get a quote in time. Try again or pay with AUSD." });
     }, 20000);
     const timer = setTimeout(async () => {
       try {
-        const rate = await agoraRate(tokens);
+        const [chainId, rate, eligibility] = await Promise.all([
+          publicClient.getChainId(), agoraRate(tokens), loadEligibility(me, tokens),
+        ]);
+        if (chainId !== monadTestnet.id) {
+          if (active) setResult({ ...key, error: "Couldn’t verify Monad Testnet. Check your connection." });
+          return;
+        }
         const quote = await quotePayment(value, tokens, rate, (t, units) => {
           if (!active) throw Error("Quote cancelled");
           return quoteOtherToAusd(t, units);
         });
-        if (active) setResult({ ...key, quote: { ...quote, expires: Date.now() + quoteLifetime,
+        if (active && !recipientError(to, me) && other != null && other >= quote.units &&
+          eligibility.approved && eligibility.paused === false && eligibility.allowance != null) {
+          try {
+            eligibility.fee = await estimateCtkFee(me, tokens, to, quote.units, value, eligibility.allowance);
+          } catch (e) {
+            eligibility.feeError = friendlyError(e, "Couldn’t verify the CTK payment and network fee. Try again.");
+          }
+        }
+        if (active) setResult({ ...key, quote: { ...quote, eligibility, expires: Date.now() + quoteLifetime,
           label: "Live rate", cost: tokenAmount(quote.units, tokens.pair.otherDecimals) } });
       } catch (e) {
         if (active) setResult({ ...key, error: friendlyError(e, "No exact quote. Try another amount or pay with AUSD.") });
@@ -40,9 +55,10 @@ function useQuote(enabled, value, tokens, refresh) {
       }
     }, 250);
     return () => { active = false; clearTimeout(timer); clearTimeout(deadline); };
-  }, [enabled, value, tokens, refresh]);
+  }, [enabled, value, tokens, me, to, other, refresh]);
 
-  return enabled && result?.value === value && result.tokens === tokens && result.refresh === refresh ? result : null;
+  return enabled && result?.value === value && result.tokens === tokens && result.me === me &&
+    result.to === to && result.other === other && result.refresh === refresh ? result : null;
 }
 
 export default function PaymentFlow({ auth, tokens, bal, balanceError, hidden, prefill, draft, onPage, onLock, reconfirm, onSettled }) {
@@ -51,7 +67,8 @@ export default function PaymentFlow({ auth, tokens, bal, balanceError, hidden, p
   const symbol = tokens.pair?.otherSymbol || "CTK";
   const [to, setTo] = useState(prefill?.to ?? "");
   const [amount, setAmount] = useState(prefill?.amount ?? "");
-  const [swap, setSwap] = useState(!!prefill?.swap && !!tokens.pair);
+  const [swap, setSwap] = useState(!!prefill?.swap);
+  const [restored, setRestored] = useState(!!prefill?.expiresAt);
   const [touched, setTouched] = useState(!!prefill?.invalidAmount);
   const [invalidTo, setInvalidTo] = useState("");
   const [error, setError] = useState("");
@@ -74,8 +91,11 @@ export default function PaymentFlow({ auth, tokens, bal, balanceError, hidden, p
   const value = reviewed?.value ?? paymentUnits(amount, decimals);
   const session = { spent: auth.spent, expiresAt: sessionEnd(auth), decimals };
   const { limit, remaining } = allowance(auth.spent, SESSION_LIMIT_USD, decimals, session.expiresAt, Date.now());
-  const result = useQuote(step === "entry" && swap, value, tokens, refresh);
+  const result = useQuote(step === "entry" && swap, value, tokens, me, to, bal.other, refresh);
   const quote = reviewed?.quote ?? result?.quote;
+  const blocker = swap && (!tokens.pair || quote)
+    ? fundingError({ via: "agora", units: quote?.units }, tokens, { ...bal, ...quote?.eligibility }, hidden) : "";
+  const needsApproval = !!quote && quote.eligibility.allowance != null && quote.eligibility.allowance < quote.units;
   const over = value != null && value > remaining;
   const invalidAmount = touched && !value;
 
@@ -88,28 +108,26 @@ export default function PaymentFlow({ auth, tokens, bal, balanceError, hidden, p
   useEffect(() => {
     if (!quote || busy || !["entry", "review", "confirm"].includes(step)) return;
     const id = setTimeout(expireQuote, Math.max(0, quote.expires - Date.now()));
-    return () => clearTimeout(id);
-  }, [quote, busy, step]);
+    function checkAge() {
+      if (Date.now() >= quote.expires && Date.now() < session.expiresAt) expireQuote();
+    }
+    document.addEventListener("visibilitychange", checkAge);
+    return () => { clearTimeout(id); document.removeEventListener("visibilitychange", checkAge); };
+  }, [quote, busy, step, session.expiresAt]);
 
   function expireQuote() {
     if (active.current) return;
-    edit();
+    edit(true);
     setError("The CTK quote expired. Review the updated rate before paying.");
   }
 
-  // Keep only the unsigned review fields for a same-account restart.
-  // Never resume a submission or reuse a quote after authentication.
-  useLayoutEffect(() => {
-    if (!draft || !reviewed || busy || hidden || !["review", "confirm"].includes(step)) return;
-    draft.current = {
-      prefill: { to: reviewed.to, amount, swap },
-      view: { step: "expired", me: shortAddr(me), to: shortAddr(reviewed.to), total: tokenAmount(reviewed.value, decimals),
-        swap, quote: swap ? { ...reviewed.quote, label: "Reviewed rate" } : undefined, symbol },
-    };
-    return () => { draft.current = null; };
-  }, [draft, reviewed, busy, hidden, step, amount, swap, me, decimals, symbol]);
+  function discard() {
+    draft.current = null;
+    setRestored(false);
+  }
 
   function recipient(text) {
+    discard();
     clipboardRequest.current++;
     setError("");
     setInvalidTo("");
@@ -134,6 +152,7 @@ export default function PaymentFlow({ auth, tokens, bal, balanceError, hidden, p
   }
 
   function switchToken() {
+    discard();
     setError("");
     if (!swap && !tokens.pair) {
       setError("CTK conversion is unavailable. You can still send AUSD.");
@@ -152,15 +171,18 @@ export default function PaymentFlow({ auth, tokens, bal, balanceError, hidden, p
     setTouched(true);
     if (problem) document.getElementById("addr").focus();
     if (problem || !value || (swap && !quote)) return;
-    const payment = { to, value, units: swap ? quote.units : value, via: swap ? "agora" : "ausd", quote };
-    const reason = fundingError(payment, tokens, bal);
+    const payment = { to, value, units: swap ? quote.units : value, via: swap ? "agora" : "ausd", quote, needsApproval };
+    const reason = swap ? blocker : fundingError(payment, tokens, bal);
     if (reason) return setError(reason);
+    draft.current = unsignedDraft({ owner: me, chainId: monadTestnet.id, token: AGORA.ausd, to, amount, swap, hidden });
+    setRestored(false);
     setReviewed(payment);
     setError("");
     setStep("review");
   }
 
-  function edit() {
+  function edit(requoting = false) {
+    if (!requoting) discard();
     setError("");
     setReviewed(null);
     setRefresh((n) => n + 1);
@@ -201,8 +223,26 @@ export default function PaymentFlow({ auth, tokens, bal, balanceError, hidden, p
     onSettled({ ...payment, received, hash: job.hash, ms }, job.session);
   }
 
+  // Re-read before a passkey prompt, again after it, and after any approval.
+  // Never authorize a new approval the payer didn't see on review.
+  async function validate(afterApproval = false) {
+    const [chainId, current, eligibility, output] = await Promise.all([
+      publicClient.getChainId(), loadBalances(me, tokens),
+      swap && loadEligibility(me, tokens), swap && quoteOtherToAusd(tokens, reviewed.units),
+    ]);
+    if (chainId !== monadTestnet.id) return "Couldn’t verify Monad Testnet. Check your connection.";
+    const reason = fundingError(reviewed, tokens, { ...current, ...eligibility }, hidden);
+    if (reason || !swap) return reason;
+    if (output !== reviewed.value || Date.now() >= quote.expires) return "The CTK rate changed or expired. Review a new quote before paying.";
+    if ((afterApproval || !reviewed.needsApproval) && eligibility.allowance < reviewed.units) return "CTK approval changed. Review again.";
+    const fee = await estimateCtkFee(me, tokens, reviewed.to, reviewed.units, reviewed.value, eligibility.allowance);
+    if (current.mon < fee) return "Network fees aren’t covered. Add test MON from Overview.";
+    return "";
+  }
+
   async function submit() {
     if (active.current || !reviewed || settled || previous || Date.now() >= session.expiresAt) return;
+    if (blocker || balanceError || !["review", "confirm"].includes(step)) return;
     if (quote && Date.now() >= quote.expires) return expireQuote();
     if (over && step !== "confirm") return setStep("confirm");
     const job = { payment: reviewed, started: performance.now() };
@@ -212,16 +252,24 @@ export default function PaymentFlow({ auth, tokens, bal, balanceError, hidden, p
     let signing = auth;
     if (over) {
       try {
+        const problem = await validate();
+        if (problem) return fail(job, problem);
+      } catch {
+        return fail(job, "Couldn’t verify this payment. Try again.");
+      }
+      if (active.current !== job || Date.now() >= session.expiresAt) return;
+      try {
         signing = await reconfirm();
       } catch (e) {
         if (active.current !== job) return;
         active.current = null;
         setBusy(false);
-        setError(passkeyError(e));
+        setError(passkeyError(e, true));
         return;
       }
     }
     if (active.current !== job) return;
+    discard();
     job.session = signing.session;
     setStep("sending");
 
@@ -248,8 +296,7 @@ export default function PaymentFlow({ auth, tokens, bal, balanceError, hidden, p
     }
 
     try {
-      const current = await loadBalances(me, tokens);
-      const reason = fundingError(reviewed, tokens, current);
+      const reason = await validate();
       if (reason) return fail(job, reason);
       checkSession();
       const wallet = walletFor(signing.account);
@@ -258,6 +305,12 @@ export default function PaymentFlow({ auth, tokens, bal, balanceError, hidden, p
       const receipt = reviewed.via === "agora"
         ? await sendViaInstantSettlement(wallet, tokens, reviewed.to, reviewed.units, 0n, {
           checkSession, value: reviewed.value, onBroadcast, onSubmitting,
+          needsApproval: reviewed.needsApproval,
+          revalidate: async () => {
+            checkSession();
+            const problem = await validate(true);
+            if (problem) throw Object.assign(Error("Approval changed"), { problem });
+          },
         })
         : await sendAusd(wallet, reviewed.to, reviewed.units, onBroadcast, onSubmitting);
       finish(job, receipt.logs, receipt.ms);
@@ -275,6 +328,7 @@ export default function PaymentFlow({ auth, tokens, bal, balanceError, hidden, p
         setError("Submission uncertain. Lock and reopen your account to check Activity before sending again.");
       } else {
         const changed = e.message === "Quote expired" || e.message === "The CTK rate changed. Review a new quote before paying.";
+        if (e.message === "Approval changed") return fail(job, e.problem || "CTK approval changed. Review again.");
         fail(job, changed ? "The CTK rate changed or expired. Review a new quote before paying." : friendlyError(e));
       }
     }
@@ -312,15 +366,16 @@ export default function PaymentFlow({ auth, tokens, bal, balanceError, hidden, p
     home: () => navigate(false),
     retry: () => setRefresh((n) => n + 1),
     back: () => { if (step === "confirm") { setStep("review"); setError(""); } else edit(); },
-    amount: (text) => { clipboardRequest.current++; setTouched(true); setAmount(text); setError(""); },
+    amount: (text) => { discard(); clipboardRequest.current++; setTouched(true); setAmount(text); setError(""); },
   };
   const model = {
     step, session, me, hidden, to: reviewed?.to ?? to, amount, swap, quote, symbol, invalidTo, invalidAmount, over, error, busy, hash,
     total: tokenAmount(settled?.received ?? value ?? 0n, decimals),
-    balance: swap ? tokenAmount(bal.other, tokens.pair.otherDecimals) : tokenAmount(bal.ausd, decimals),
+    balance: swap ? (bal.other == null || !tokens.pair ? "—" : tokenAmount(bal.other, tokens.pair.otherDecimals)) : tokenAmount(bal.ausd, decimals),
     limit: tokenAmount(limit, decimals, true), remaining: tokenAmount(remaining, decimals, true),
     previous, balanceError, validAmount: !!value, problem: invalidAmount ? invalid : "",
-    pendingQuote: swap && !!value && !result && step === "entry", quoteError: result?.error,
+    pendingQuote: swap && !!tokens.pair && !!value && !result && step === "entry", quoteError: result?.error,
+    blocker, needsApproval, restored,
     elapsed: settled && (settled.ms / 1000).toFixed(1),
   };
   return <PaymentView model={model} actions={actions} />;

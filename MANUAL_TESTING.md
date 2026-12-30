@@ -2,6 +2,19 @@
 
 Use isolated test accounts only. No one needs your credential information. Keep screenshots and bug reports free of account identifiers, QR payloads and device prompts. Never share passkey material. Mark the browser version, OS, viewport, result and time of each check privately.
 
+## Focused Phase 7.1 retest
+
+Use the same secure site and the revised build with sponsorship disabled for read-only checks. Use dedicated Testnet accounts. No new transfer is needed for these checks.
+
+1. [ ] In Windows Hello, create two test credentials close together. Compare visible labels in Chrome and Edge. Reopen an older credential and verify its original address privately.
+2. [ ] Open the previous sender and receiver in separate browser profiles without opening Receive. Compare Recent and Activity against the original three receipts. Use Continue search if offered. Check direction, time, explorer link and one row per event. After the search horizon moves past those blocks, use a recent known receipt instead. Toggle offline, retry and switch accounts. Keep real storage intact.
+3. [ ] On a phone, open Receive, tap Request a specific amount, edit and clear it. Scan the QR in both themes, compare the copied link and cancel before payment. Check the input above the keyboard.
+4. [ ] With a dedicated test account, review an over-limit payment and dismiss Windows Hello before granting access. Check the language, unchanged details and absence of a new transaction. Avoid completing the prompt.
+5. [ ] On the original ineligible wallet, select CTK for 5 AUSD. Verify the actual CTK shortfall and role message together, plus a fee warning if MON is missing. Confirm review is blocked. Switch explicitly to AUSD and verify both fields.
+6. [ ] In Edge, leave an unsigned 5 AUSD review in a background tab through normal expiry. Return before 30 minutes from review. Retry after cancelling or choosing a different passkey. Only the original account may resume. Check fresh funds and review, then cancel. Repeat with CTK only if separately eligible. Manual lock and reload should discard intent.
+
+Any actual CTK settlement requires a separate authorized test with Agora access, CTK, MON and liquidity. Verify the approval if needed and the original swap receipt with the exact AUSD recipient and amount. Never retry an uncertain payment solely because the history list is incomplete.
+
 ## Preparation
 
 - [ ] **Laptop** Run `npm ci`, `npm test`, `npm run build`, then `node --test --test-concurrency=2 tests/browser/*.test.mjs`. Expect a successful build, no skipped tests and no real payments. The browser tests create isolated temporary profiles.

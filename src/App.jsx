@@ -2,7 +2,9 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import ReceiveFlow from "./v3/ReceiveFlow";
 import PaymentFlow from "./v3/PaymentFlow";
 import { paymentRecipient } from "./payment";
-import { APP_NAME, SESSION_MINUTES } from "./config";
+import { AGORA, APP_NAME, monadTestnet, SESSION_MINUTES } from "./config";
+import { canResume, restartPayment } from "./paymentDraft";
+import { paymentNotice } from "./paymentNotice";
 import { signIn } from "./passkey";
 import Dashboard from "./v3/Dashboard";
 import useActivity from "./useActivity";
@@ -15,6 +17,7 @@ import {
   faucetWait,
   loadBalances,
   loadTokens,
+  publicClient,
   requestGasTopUp,
   requestTestAusd,
   walletFor,
@@ -52,7 +55,7 @@ export default function App() {
   }
 
   return auth ? <Wallet key={auth.id} auth={auth} setAuth={setAuth} close={close} open={open} />
-    : <AccessGate {...gate} onReady={open} />;
+    : <AccessGate {...gate} onReady={open} discard={() => setGate((g) => ({ ...g, draft: null }))} />;
 }
 
 // Every sign-in gets a fresh subtree, including account-specific requests,
@@ -63,12 +66,16 @@ function Wallet({ auth, setAuth, close, open }) {
   const [destination, setDestination] = useState(pending ? "send" : "home");
   const [retry, setRetry] = useState(0);
   const [funding, setFunding] = useState(null);
-  const draft = useRef(null);
+  const draft = useRef(auth.prefill?.expiresAt ? auth.prefill : null);
+  // Consume the one-shot prefill. Keeping it on auth would outlive cancellation.
+  useLayoutEffect(() => {
+    if (auth.prefill) setAuth((cur) => cur?.id === auth.id ? { ...cur, prefill: null } : cur);
+  }, [auth.id, auth.prefill, setAuth]);
   const closed = useRef(false);
   const [tokens, setTokens] = useState(null);
   const [bal, setBal] = useState(null);
   const [gas, setGas] = useState("idle");
-  const [hidden, setHidden] = useState(false);
+  const [hidden, setHidden] = useState(!!auth.prefill?.hidden);
   const [balanceError, setBalanceError] = useState("");
   const poll = useRef(0);
   const login = useRef(0);
@@ -117,12 +124,14 @@ function Wallet({ auth, setAuth, close, open }) {
     }
     if (replacement) open(replacement.result, replacement.kind);
     else close({ initial, expected: initial === "landing" ? undefined : me,
+      notice: initial === "locked" && draft.current ? "Locking cleared your payment. Start again after unlocking." : "",
       draft: initial === "expired" ? draft.current : null });
   }
 
   function lock() { end("locked"); }
 
   function onPage(activity) {
+    draft.current = null;
     setPending(null);
     setScreen(activity ? "activity" : "home");
   }
@@ -136,10 +145,19 @@ function Wallet({ auth, setAuth, close, open }) {
     if (!me) return;
     let stop = false;
     let timer;
+    const restoring = draft.current;
     const attempt = () =>
-      loadTokens()
-        .then((t) => {
+      Promise.all([loadTokens(), restoring ? publicClient.getChainId() : null])
+        .then(([t, chainId]) => {
           if (stop) return;
+          if (restoring && (chainId !== monadTestnet.id || !canResume(restoring, {
+            owner: me, chainId, token: AGORA.ausd, decimals: t.ausdDecimals,
+          }) || paymentNotice(me))) {
+            draft.current = null;
+            setPending(null);
+            setDestination("home");
+            showToast(restartPayment, 12000);
+          }
           setTokens(t);
           setError("");
         })
@@ -153,7 +171,7 @@ function Wallet({ auth, setAuth, close, open }) {
       stop = true;
       clearTimeout(timer);
     };
-  }, [me, retry]);
+  }, [me, retry, showToast]);
 
   // Session expiry: wipe the signing key and send the user back to unlock.
   useEffect(() => {
@@ -188,6 +206,7 @@ function Wallet({ auth, setAuth, close, open }) {
         sync();
         showToast("Your AUSD balance increased.");
       }
+      if (!receiving && prev != null && b.ausd < prev) sync();
       lastAusd.current = b.ausd;
       setBal({ ...b, me });
     } catch {
@@ -236,6 +255,11 @@ function Wallet({ auth, setAuth, close, open }) {
   useEffect(() => {
     if (screen !== "opening") return;
     if (bal && tokens) {
+      if (pending?.expiresAt && Date.now() >= pending.expiresAt) {
+        onPage(false);
+        showToast(restartPayment, 12000);
+        return;
+      }
       setScreen(destination === "start" && bal.ausd > 0n ? "home" : destination);
       return;
     }
@@ -245,7 +269,7 @@ function Wallet({ auth, setAuth, close, open }) {
     }
     const timer = setTimeout(() => setScreen("offline"), 15000);
     return () => clearTimeout(timer);
-  }, [screen, destination, bal, tokens, error, balanceError]);
+  }, [screen, destination, bal, tokens, error, balanceError, pending, showToast]);
 
   function retryOpening() {
     setBalanceError("");
@@ -311,7 +335,7 @@ function Wallet({ auth, setAuth, close, open }) {
     }
     if (res.account.address !== me) {
       res.session.end();
-      throw new Error("That passkey opens a different account. Use the one you're signed in with.");
+      throw Object.assign(new Error("Different account"), { code: "ACCOUNT_MISMATCH" });
     }
     try {
       auth.session.end();
@@ -327,6 +351,7 @@ function Wallet({ auth, setAuth, close, open }) {
   function paymentSettled({ to, via, received, hash, ms }, signingSession) {
     setAuth((cur) => cur?.session === signingSession ? { ...cur, spent: cur.spent + received } : cur);
     record({ type: "out", to, amount: tokenAmount(received, tokens.ausdDecimals), hash, ms, via, exact: true });
+    sync();
     setPending(null);
     noteFirstTx();
     refresh();
@@ -337,7 +362,10 @@ function Wallet({ auth, setAuth, close, open }) {
     setScreen("opening");
   }} />;
   if (screen === "opening" || screen === "offline") return <AccessPanel page={screen}
-    primary={retryOpening} secondary={() => onPage(false)} />;
+    primary={retryOpening} secondary={() => {
+      if (draft.current) showToast(restartPayment, 12000);
+      onPage(false);
+    }} />;
   if (screen === "start") return <AccessPanel page="start" balance={tokenAmount(bal.ausd, tokens.ausdDecimals)}
     primary={faucet} secondary={() => onPage(false)} busy={busy && "Requesting…"}
     disabled={bal.mon === 0n || bal.ausd > 0n}
@@ -365,7 +393,7 @@ function Wallet({ auth, setAuth, close, open }) {
         hidden={hidden}
         prefill={pending}
         draft={draft}
-        onPage={(activity) => { setPending(null); setScreen(activity ? "activity" : "home"); }}
+        onPage={onPage}
         onLock={lock}
         reconfirm={reconfirm}
         onSettled={paymentSettled}

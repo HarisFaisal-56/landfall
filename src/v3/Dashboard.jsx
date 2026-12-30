@@ -41,7 +41,8 @@ function Transfer({ item, hidden, now }) {
   const date = transferDate(item.at, now);
   const status = item.hash ? "Settled" : "Unverified";
   const details = item.ms != null ? " · " + seconds(item.ms) + (item.via === "agora" ? " via Agora" : "") : "";
-  const name = item.type === "faucet" ? "Test funds" : address ? shortAddr(address) : "Unverified";
+  const name = item.type === "faucet" ? "Test funds" : incoming && item.via === "agora"
+    ? "Agora settlement" : address ? shortAddr(address) : "Unverified";
   const direction = incoming ? "Received" : "Sent";
   const estimate = !item.exact && (item.via === "agora" || item.type === "faucet");
   const value = item.amount == null ? "—" : (incoming ? "+" : "−") + (estimate ? "≈" : "") + item.amount;
@@ -84,7 +85,11 @@ function Records({ history, full, filter, hidden, navigate, retry }) {
         </div>
       )}
       {history.storageError && <p role="status" className="walletNote">{history.storageError}</p>}
-      {history.error && <p role="status" className="walletNote">{history.error} <button onClick={retry}>Retry</button></p>}
+      {history.notice && <p className="walletNote" role="status">
+        A previous payment is unconfirmed. Check before sending again.
+        {history.notice !== "unknown" && <> <a href={txUrl(history.notice)} target="_blank" rel="noreferrer">Check receipt</a></>}
+      </p>}
+      {history.error && <p role="status" className="walletNote">{history.error} <button onClick={() => retry()}>Retry</button></p>}
       {rows.length ? (
         <>
           <div className="columns" aria-hidden="true">
@@ -99,12 +104,19 @@ function Records({ history, full, filter, hidden, navigate, retry }) {
           <Icon name="History" size={23} />
           {history.loading ? "Checking activity…" : history.error || history.storageError ? "No records available" : (
             <>
-              <b>{full && filter !== "All" ? "No matching transfers" : "No payments yet"}</b>
-              <p>{full ? "No matching transfers saved here or found in the latest 100 blocks." : "Your transfers will appear here."}</p>
+              <b>{full && filter !== "All" ? "No matching transfers" : history.partial ? "No recent transfers found" : "No payments yet"}</b>
+              {!history.partial && <p>Your transfers will appear here.</p>}
             </>
           )}
         </div>
       )}
+      {history.partial && !history.error && <div className="walletNote historyCoverage" role="status">
+        {history.loading ? (rows.length ? "Checking activity…" : null) : <>
+          Recent AUSD activity. Older transfers may be missing.
+          {full && <button onClick={() => retry(false)}>Refresh</button>}
+          {full && history.more && <button onClick={() => retry(true)}>{history.searching ? "Continue search" : "Search older blocks"}</button>}
+        </>}
+      </div>}
     </section>
   );
 }

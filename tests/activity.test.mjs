@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { encodeAbiParameters, padHex, toEventSelector } from "viem";
-import { allowance, mergeActivity, readActivity, receiptUnits, recentTransfers, tokenAmount, transferDate } from "../src/activity.js";
+import { allowance, mergeActivity, readActivity, receiptUnits, tokenAmount, transferDate } from "../src/activity.js";
+import { historyReader, recentTransfers } from "../src/history.js";
 
 const token = "0x" + "1".repeat(40);
 const me = "0x" + "2".repeat(40);
@@ -55,7 +56,7 @@ test("legacy observations retain their recorded time and never acquire a receipt
 test("history uses bounded account-specific AUSD logs, block times and unique event indexes", async () => {
   const log = {
     address: token, args: { from: other, to: me, value: 1000001n },
-    transactionHash: hash, blockNumber: 499n, logIndex: 2,
+    transactionHash: hash, blockNumber: 499n, blockHash: hash, logIndex: 2,
   };
   let blocks = 0;
   const client = {
@@ -67,13 +68,24 @@ test("history uses bounded account-specific AUSD logs, block times and unique ev
       assert.equal(args.from, me);
       return [{ ...log, transactionHash: "0x" + "5".repeat(64), args: { from: me, to: other, value: 2500000n } }];
     },
+    getTransactionReceipt: async ({ hash: tx }) => {
+      const outgoing = tx !== hash;
+      const logs = (outgoing ? [2] : [2, 4]).map((logIndex) => ({
+        address: token, blockHash: hash, blockNumber: 499n, logIndex, transactionHash: tx,
+        topics: [toEventSelector("Transfer(address,address,uint256)"), padHex(outgoing ? me : other), padHex(outgoing ? other : me)],
+        data: encodeAbiParameters([{ type: "uint256" }], [outgoing ? 2500000n : 1000001n]),
+      }));
+      return { transactionHash: tx, blockHash: hash, blockNumber: 499n, status: "success", logs };
+    },
     getBlock: async ({ blockNumber }) => {
       blocks++;
       assert.equal(blockNumber, 499n);
-      return { timestamp: 1700000000n };
+      return { timestamp: 1700000000n, hash, number: blockNumber };
     },
   };
-  const events = await recentTransfers(client, token, me, 6);
+  const config = { token, me, decimals: 6, chainId: 10143 };
+  const { entries: events, incomplete } = await recentTransfers(client, config, 401n, 500n);
+  assert.equal(incomplete, false);
   assert.equal(blocks, 1);
   assert.equal(events.length, 3);
   assert.equal(events[0].at, 1700000000000);
@@ -85,5 +97,6 @@ test("history uses bounded account-specific AUSD logs, block times and unique ev
   const merged = mergeActivity([receipt], events);
   assert.equal(merged.length, 3);
   assert.equal(merged[0], receipt);
-  await assert.rejects(recentTransfers({ getBlockNumber: async () => { throw Error("offline"); } }, token, me, 6));
+  const offline = { getChainId: async () => 10143, getBlock: async () => { throw Error("offline"); } };
+  await assert.rejects(historyReader(offline, config, () => true)(() => {}), /offline/);
 });

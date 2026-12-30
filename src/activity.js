@@ -65,51 +65,38 @@ export function readActivity(json) {
       from: typeof item.from === "string" && addressPattern.test(item.from) ? item.from : null,
       to: typeof item.to === "string" && addressPattern.test(item.to) ? item.to : null,
       hash: typeof item.hash === "string" && hashPattern.test(item.hash) ? item.hash : null,
+      blockNumber: typeof item.blockNumber === "string" && /^\d{1,16}$/.test(item.blockNumber) ? item.blockNumber : null,
     };
   });
 }
 
+// The enclosing cache is scoped to chain, AUSD and owner. A local summary
+// can replace at most one matching event, never every event sharing a hash.
 export function mergeActivity(saved, additions) {
-  // Keep the local receipt for a send or faucet. Distinct Transfer events in
-  // the same transaction have distinct log indexes.
-  const entries = [...additions, ...saved];
-  const local = new Set(entries.filter((r) => r.hash && r.logIndex == null).map((r) => r.hash));
-  const unique = new Map();
-  for (const entry of entries) {
-    if (entry.logIndex != null && local.has(entry.hash)) continue;
-    const key = entry.logIndex == null ? entry.hash || entry.id : entry.id;
-    if (!unique.has(key)) unique.set(key, entry);
+  const indexed = new Map();
+  const local = new Map();
+  for (const row of [...saved, ...additions]) {
+    const hash = row.hash?.toLowerCase();
+    if (hash && row.logIndex != null) indexed.set(hash + ":" + row.logIndex, row);
+    else local.set(hash || row.id, row);
   }
-  return [...unique.values()].sort((a, b) => (b.at ?? 0) - (a.at ?? 0)).slice(0, HISTORY_LIMIT);
-}
-
-// A bounded, read-only lookup on the existing RPC. No wallet client, indexer
-// credentials, or unbounded scan back to genesis.
-export async function recentTransfers(client, token, me, decimals) {
-  const end = await client.getBlockNumber();
-  const query = {
-    address: token, event: transfer, strict: true,
-    fromBlock: end >= 99n ? end - 99n : 0n, toBlock: end,
-  };
-  const [incoming, outgoing] = await Promise.all([
-    client.getLogs({ ...query, args: { to: me } }),
-    client.getLogs({ ...query, args: { from: me } }),
-  ]);
-  const own = me.toLowerCase();
-  const transfers = [...incoming, ...outgoing].filter((log) =>
-    !log.removed && log.address.toLowerCase() === token.toLowerCase() &&
-    log.blockNumber != null && log.logIndex != null && hashPattern.test(log.transactionHash) &&
-    log.args.value > 0n && (log.args.from.toLowerCase() === own) !== (log.args.to.toLowerCase() === own)
-  ).sort((a, b) => Number(b.blockNumber - a.blockNumber) || b.logIndex - a.logIndex).slice(0, HISTORY_LIMIT);
-  const times = new Map();
-  return Promise.all(transfers.map(async (log) => {
-    const { blockNumber, transactionHash: hash, logIndex, args: { from, to, value } } = log;
-    if (!times.has(blockNumber)) {
-      times.set(blockNumber, client.getBlock({ blockNumber }).then((block) => Number(block.timestamp) * 1000));
+  for (const [id, row] of indexed) {
+    const hash = row.hash.toLowerCase();
+    const summary = local.get(hash);
+    if (!summary || summary.type !== row.type || summary.via === "agora") continue;
+    if (summary.to && summary.to.toLowerCase() !== row.to?.toLowerCase()) continue;
+    // Keep locally measured timing but prefer the chain's timestamp and amount.
+    if (summary.to || row.type === "faucet") {
+      indexed.set(id, { ...row, ms: summary.ms, via: summary.via });
+      local.delete(hash);
+    } else if (summary.amount === row.amount) {
+      // Legacy records without a counterparty have only the original hash,
+      // direction and amount to match. Consume this match once.
+      indexed.set(id, summary);
+      local.delete(hash);
     }
-    return {
-      id: hash + ":" + logIndex, hash, logIndex, from, to, at: await times.get(blockNumber),
-      type: to.toLowerCase() === own ? "in" : "out", amount: tokenAmount(value, decimals),
-    };
-  }));
+  }
+  return [...indexed.values(), ...local.values()].sort((a, b) =>
+    (b.at ?? 0) - (a.at ?? 0) || (b.logIndex ?? -1) - (a.logIndex ?? -1)
+  ).slice(0, HISTORY_LIMIT);
 }

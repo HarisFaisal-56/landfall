@@ -87,8 +87,8 @@ function ShareDetails({ me, home, notice }) {
             <Icon name="Link2" size={20} />Copy pay link
           </button>
           <button className="uFine" aria-controls="shareOptions" aria-expanded={open} onClick={() => setOpen(!open)}>
-            <Icon name="Info" size={16} />{!link && !open ? "Edit invalid amount"
-              : amount && !open ? "Requested amount · $" + amount : "Amount and sharing options"}
+            <Icon name={open ? "X" : "Plus"} size={16} />{open ? "Hide amount and sharing options"
+              : !link ? "Edit invalid amount" : amount ? "Requested amount · $" + amount : "Request a specific amount"}
           </button>
           <div id="shareOptions" hidden={!open}>
             <a href={addressUrl(me)} target="_blank" rel="noreferrer">{me}</a>

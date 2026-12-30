@@ -1,34 +1,46 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { mergeActivity, readActivity, receiptUnits, recentTransfers, tokenAmount } from "./activity";
+import { mergeActivity, readActivity, receiptUnits, tokenAmount } from "./activity";
 import { publicClient } from "./chain";
-import { AGORA } from "./config";
+import { AGORA, monadTestnet } from "./config";
+import { historyKey, historyReader } from "./history";
+import { paymentNotice, setPaymentNotice } from "./paymentNotice";
+
+function openHistory(me) {
+  const config = { me, chainId: monadTestnet.id, token: AGORA.ausd, faucet: AGORA.ausdFaucet, pair: AGORA.pair };
+  const key = historyKey(config);
+  const store = { key, me, config, items: [], partial: true, notice: paymentNotice(me) };
+  try {
+    const saved = localStorage.getItem(key);
+    // Only the original Testnet deployment may import the old address-only cache.
+    const legacy = !saved && !import.meta.env.VITE_AUSD_ADDRESS && monadTestnet.id === 10143
+      ? localStorage.getItem("landfall.activity." + me.toLowerCase()) : null;
+    store.items = readActivity(saved ?? legacy);
+    const height = saved && localStorage.getItem(key + ".height");
+    if (height && /^\d{1,16}$/.test(height)) store.checkpoint = BigInt(height);
+  } catch {
+    store.storageError = "Saved activity is unavailable. Showing this session only.";
+  }
+  return store;
+}
 
 export default function useActivity(me, decimals, viewing) {
   const current = useRef(null);
   const [state, setState] = useState(null);
 
   useEffect(() => {
-    if (!me) {
-      setState(null);
-      return;
-    }
-    const key = "landfall.activity." + me.toLowerCase();
-    const store = { key, me, items: [] };
-    try {
-      store.items = readActivity(localStorage.getItem(key));
-    } catch {
-      store.storageError = "Saved activity is unavailable. Showing this session only.";
-    }
+    const store = openHistory(me);
     current.current = store;
     setState({ ...store });
     return () => { current.current = null; };
   }, [me]);
 
   const save = useCallback((store, entries) => {
+    if (current.current !== store) return;
     store.items = mergeActivity(store.items, entries);
     if (!store.storageError) {
       try {
         localStorage.setItem(store.key, JSON.stringify(store.items));
+        if (store.checkpoint != null) localStorage.setItem(store.key + ".height", String(store.checkpoint));
       } catch {
         store.storageError = "New activity could not be saved on this device.";
       }
@@ -38,16 +50,15 @@ export default function useActivity(me, decimals, viewing) {
 
   const recordIncoming = useCallback((entries) => {
     const store = current.current;
-    if (store && store.me === me) save(store, entries);
+    if (store?.me === me) save(store, entries);
   }, [me, save]);
 
   const record = useCallback(async (entry) => {
     const store = current.current;
-    if (!store || store.me !== me) return;
+    if (store?.me !== me) return;
     const row = { ...entry, id: entry.hash, at: Date.now() };
+    store.notice = paymentNotice(me);
     save(store, [row]);
-    // Settled sends already have their verified amount. Only a faucet
-    // request still needs a separate receipt read to learn its payout.
     if (entry.type !== "faucet") return;
     try {
       const receipt = await publicClient.getTransactionReceipt({ hash: entry.hash });
@@ -59,33 +70,58 @@ export default function useActivity(me, decimals, viewing) {
         return confirmed;
       }
     } catch {
-      // Keep the confirmed receipt link even if the optional detail read fails.
+      // Keep the successful faucet receipt link without guessing a payout.
     }
   }, [me, decimals, save]);
 
-  const sync = useCallback(async () => {
+  const sync = useCallback(async (older = false) => {
     const store = current.current;
-    if (!store || store.me !== me || decimals == null || store.loading) return;
+    if (store?.me !== me || decimals == null) return;
+    if (store.loading) {
+      if (!older) store.refreshRequested = true;
+      return;
+    }
+    const active = () => current.current === store;
+    store.reader ??= historyReader(publicClient, { ...store.config, decimals }, active, store.checkpoint);
     store.loading = true;
     store.error = "";
+    store.notice = paymentNotice(me);
     setState({ ...store });
-    try {
-      const entries = await recentTransfers(publicClient, AGORA.ausd, me, decimals);
-      if (current.current !== store) return;
-      store.loading = false;
+    function publish({ entries, incomplete, capped }, from, to) {
+      if (!active()) return;
+      if (!incomplete && !capped) {
+        // Only a fully checked window may replace older indexed results.
+        store.items = store.items.filter((row) => !row.blockNumber ||
+          BigInt(row.blockNumber) < from || BigInt(row.blockNumber) > to);
+      }
+      if (store.notice && store.notice === paymentNotice(me) && entries.some((row) =>
+        row.type === "out" && row.hash.toLowerCase() === store.notice.toLowerCase())) {
+        setPaymentNotice(me, null);
+        store.notice = null;
+      }
       if (entries.length) save(store, entries);
-      else setState({ ...store });
+    }
+    try {
+      const result = await store.reader(publish, older);
+      if (!active()) return;
+      Object.assign(store, result);
     } catch {
-      if (current.current !== store) return;
-      store.loading = false;
-      store.error = "Couldn’t check recent transfers on Monad. Showing saved activity only.";
-      setState({ ...store });
+      if (!active()) return;
+      store.error = "Some activity couldn’t be verified. Showing available records.";
+    } finally {
+      if (active()) {
+        store.loading = false;
+        save(store, []);
+        if (store.refreshRequested) {
+          store.refreshRequested = false;
+          if (!store.error) sync();
+        }
+      }
     }
   }, [me, decimals, save]);
 
-  useEffect(() => {
-    if (viewing) sync();
-  }, [viewing, sync]);
+  useEffect(() => { sync(); }, [sync]);
+  useEffect(() => { if (viewing) sync(); }, [viewing, sync]);
 
-  return { history: state?.me === me && state ? state : { items: [], loading: true }, record, recordIncoming, sync };
+  return { history: state?.me === me ? state : { items: [], loading: true }, record, recordIncoming, sync };
 }

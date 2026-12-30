@@ -30,7 +30,8 @@ export default function Welcome({ pending, notice, go }) {
           )}
           {!supported && (
             <p className="message" role="alert">
-              Use a browser with passkey support over HTTPS or localhost. You need your original passkey to reopen an account.
+              {window.isSecureContext ? "Passkeys aren’t available on this device or browser." : "Open Landfall on a secure HTTPS connection to use passkeys."}
+              {" "}You need your original passkey to reopen an account.
             </p>
           )}
           <div className="actions">

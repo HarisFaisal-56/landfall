@@ -67,7 +67,7 @@ test("over-limit payments require the correct passkey and update the renewed ses
   await button("Continue with passkey").press("Space");
   await update({ reject: true });
   await button("Confirm with passkey").click();
-  await page.getByText("Passkey cancelled", { exact: true }).waitFor();
+  await page.getByText("Authentication cancelled. Your payment hasn’t been sent.", { exact: true }).waitFor();
   await update({ reject: false, wrong: true });
   await button("Confirm with passkey").click();
   await page.getByText(/different account/).waitFor();
@@ -107,8 +107,9 @@ test("CTK quotes account for output units, unavailable rates, rate changes and a
   await button("Retry").click();
   await page.getByText(/Live rate · 1 AUSD ≈ 1.25 CTK/).waitFor();
   await amount.fill("41");
-  await button("Review payment").click();
   await page.getByText(/Insufficient CTK/).waitFor();
+  assert.ok(await button("Review payment").isDisabled());
+  assert.deepEqual(await writes(), []);
   await amount.fill("12.50");
   await button("Review payment").click();
   await page.getByText("15.625 CTK", { exact: true }).waitFor();

@@ -27,7 +27,11 @@ async function withPaymentContent(approved, page) {
     code.setAttribute("viewBox", viewBox);
     code.setAttribute("shape-rendering", "crispEdges");
     code.querySelector("path").setAttribute("d", path);
-    document.querySelector(".uFine").lastChild.textContent = "Amount and sharing options";
+    const request = document.querySelector(".uFine");
+    request.lastChild.textContent = "Request a specific amount";
+    request.querySelector("svg").innerHTML = '<path d="M5 12h14"/><path d="M12 5v14"/>';
+    Object.assign(request.style, { color: "var(--accent)", fontWeight: "560", minHeight: "44px",
+      marginTop: innerWidth <= 760 ? "calc(.5lh - 8px)" : "calc(.5lh - 4px)", marginBottom: "calc(.5lh - 22px)" });
   }, payload);
   await waitForLayout(approved);
   return approved.screenshot({ animations: "disabled" });
@@ -39,9 +43,10 @@ test("Receive and Payment received match approved layout, PNG calibration and re
   const rows = ["view,htmlChanged,pngChanged,pngOver32,referencePngOver32,alignedHtmlChanged,alignedReferencePngChanged,alignedReferencePngOver32"];
   for (const [device, viewport] of Object.entries(sizes)) {
     for (const colorScheme of ["light", "dark"]) {
-      const page = await paymentPage(browser, { viewport, colorScheme });
-      const approved = await localPage(browser, { viewport, colorScheme });
       for (const n of [11, 12]) {
+        // Isolate raster state from the preceding QR and reference DOM edits.
+        const page = await paymentPage(browser, { viewport, colorScheme });
+        const approved = await localPage(browser, { viewport, colorScheme });
         const id = device + "-" + colorScheme + "-" + n;
         await t.test(id, async () => {
           await show(page, n);
@@ -66,9 +71,9 @@ test("Receive and Payment received match approved layout, PNG calibration and re
           assert.equal(vsPng.over32, alignedPng.over32);
           assert.equal(vsPng.changed, alignedPng.changed);
         });
+        await approved.close();
+        await page.close();
       }
-      await approved.close();
-      await page.close();
     }
   }
   writeFileSync(folder + "/comparisons.csv", rows.join("\n") + "\n");

@@ -50,6 +50,8 @@ async function receiver(t, browser) {
       state.receipts++;
       result = state.confirmed ? { transactionHash: hash, status: "0x1", logs: [state.log],
         transactionIndex: "0x0", blockHash, blockNumber: "0x1f5", from: sender, to: state.token } : null;
+    } else if (method === "eth_getBlockByNumber" && params[0] === "finalized") {
+      result = { number: toHex(state.head), transactions: [] };
     } else if (method === "eth_getBlockByNumber" && params[0] === "0x1f5") {
       result = { timestamp: toHex(Math.floor(Date.now() / 1000)), hash: blockHash, number: "0x1f5", transactions: [] };
     } else {
@@ -82,8 +84,14 @@ test("two wallets share, paste, review and authorize a payment before a verified
   const address = await a.evaluate(() => window.copied);
   assert.equal(address.toLowerCase(), state.me.toLowerCase());
   assert.equal(await decodeQR(a), origin + "/?to=" + address);
-  await button(a, "Amount and sharing options").press("Space");
+  await button(a, "Request a specific amount").press("Space");
+  assert.equal(await a.locator(".uFine").getAttribute("aria-expanded"), "true");
+  assert.ok((await a.locator(".uFine").boundingBox()).height >= 44);
   const amount = a.getByLabel("Ask for an amount (optional)");
+  for (const value of ["25", "0.123456", ""]) {
+    await amount.fill(value);
+    assert.equal(await decodeQR(a), origin + "/?to=" + address + (value ? "&amount=" + value : ""));
+  }
   for (const invalid of ["0", "12,50", "-1", "1e3", "1.1234567"]) {
     await amount.fill(invalid);
     assert.ok(await button(a, "Copy pay link").isDisabled());

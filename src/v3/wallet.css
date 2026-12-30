@@ -207,6 +207,9 @@
   & .walletNote, & .funding { padding-block: 12px; font-size: 14px; color: var(--sub); }
   & .funding { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; }
   & .funding :is(a,button), & .walletNote button { color: var(--accent); font-weight: 595; }
+  & .walletNote a { color: var(--accent); }
+  & .historyCoverage { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; }
+  & .historyCoverage:empty { display: none; }
   & .walletToast {
     position: fixed;
     bottom: max(20px,env(safe-area-inset-bottom));

@@ -2,7 +2,6 @@ import {
   createPasskeyWithPrfOutput,
   getPasskeyPrfOutput,
   createSecp256k1SigningSession,
-  isMeraError,
 } from "@category-labs/mera";
 import { toViemAccount } from "@category-labs/mera/viem";
 import { nonceManager } from "viem";
@@ -67,7 +66,9 @@ function toAccount(prfOutput) {
 
 /** New account: one Face ID / fingerprint prompt (two on some devices). */
 export async function createAccount(options = {}) {
-  const label = `${APP_NAME} · ${new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`;
+  // Independent of the random credential user handle and all key material.
+  const suffix = crypto.getRandomValues(new Uint32Array(1))[0].toString(16).padStart(8, "0").toUpperCase();
+  const label = `${APP_NAME} · Account ${suffix}`;
   const res = await createPasskeyWithPrfOutput({
     timeout: 60000,
     rp: { id: window.location.hostname, name: APP_NAME },
@@ -87,21 +88,19 @@ export async function signIn(options = {}) {
   return initialize(res, options, options.remember === false || saved?.credentialId === res.credentialId ? null : { credentialId: res.credentialId });
 }
 
-export function passkeyError(e) {
-  if (isMeraError(e)) {
-    switch (e.code) {
-      case "PRF_UNAVAILABLE":
-        return "This device's passkey manager can't hold a Landfall account. Open Landfall on your phone, or on a computer use Safari with iCloud Keychain or Chrome with Google Password Manager.";
-      case "PASSKEY_OPERATION_FAILED":
-        return "The passkey prompt was closed or isn't available here. Try again, and make sure the page is on https or localhost.";
-      case "CRYPTO_UNAVAILABLE":
-        return "This browser can't run passkeys. Update it or try another browser.";
-      default:
-        break;
-    }
-  }
+// Mera wraps native exceptions. NotAllowedError can also indicate a timeout,
+// device policy or missing credential. It does not prove cancellation.
+export function passkeyError(e, payment = false) {
+  const reason = e?.cause?.name || e?.name;
   if (e?.code === "ACCOUNT_MISMATCH") return "That passkey opens a different account.";
-  return "Couldn’t verify your passkey. Please try again.";
+  if (reason === "AbortError") return payment
+    ? "Authentication cancelled. Your payment hasn’t been sent." : "Authentication cancelled.";
+  if (reason === "TimeoutError") return "Authentication timed out. Please try again.";
+  if (reason === "SecurityError") return "Open Landfall on its original secure site to use your passkey.";
+  if (reason === "NotSupportedError" || ["PRF_UNAVAILABLE", "CRYPTO_UNAVAILABLE"].includes(e?.code))
+    return "This browser or passkey manager doesn’t support Landfall passkeys.";
+  if (reason === "NotFoundError") return "No available passkey was found. Try your original passkey.";
+  return "We couldn’t complete authentication. Please try again.";
 }
 
 export function passkeysSupported() {

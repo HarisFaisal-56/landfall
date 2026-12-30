@@ -7,10 +7,9 @@
   & .uShare p { margin: 13px 0 24px; }
   & .uCopy { padding: 16px 18px; border-radius: var(--control); background: var(--paper); border: 1px solid var(--hair); width: 100%; justify-content: space-between; color: var(--sub); font-weight: 485; font-size: 14px; text-align: left; margin-bottom: 25px; }
   & .uCopy strong { display: block; font-size: 18px; color: var(--ink); font-weight: 550; margin-top: 4px; }
-  & .uFine { display: flex; gap: 7px; margin: 18px auto 0; color: var(--sub); font: inherit; letter-spacing: inherit; font-size: 13px; min-height: 0; overflow-wrap: anywhere; max-width: 100%; }
+  /* Enlarge the hit area into the existing space around the caption. */
+  & .uFine { display: flex; gap: 7px; margin: calc(.5lh - 4px) auto calc(.5lh - 22px); color: var(--accent); font: inherit; letter-spacing: inherit; font-size: 13px; font-weight: 560; min-height: 44px; overflow-wrap: anywhere; max-width: 100%; }
   & .uFine:hover, & .uFine:focus-visible { text-decoration: underline; }
-  & .uFine { position: relative; }
-  & .uFine::after { content: ""; position: absolute; inset: -9px 0; }
   & #shareOptions { margin-top: 16px; font-size: 14px; }
   & #shareOptions a { color: var(--accent); overflow-wrap: anywhere; }
   & #shareOptions label { display: block; margin: 16px 0 8px; }
@@ -23,6 +22,6 @@
     & .uReceive .uGrid { margin-top: 19px; gap: 16px; }
     & .uCopy { font-size: 13px; margin-bottom: 18px; padding: 12px 14px; }
     & .uCopy strong { font-size: 16px; }
-    & .uFine { font-size: 12px; margin-top: 14px; }
+    & .uFine { font-size: 12px; margin-top: calc(.5lh - 8px); }
   }
 }

@@ -30,16 +30,26 @@ export function recipientError(to, me) {
   return to.toLowerCase() === me.toLowerCase() ? "That’s your own address. Pick someone else." : "";
 }
 
-export function fundingError(payment, tokens, balance) {
-  const swap = payment.via === "agora";
-  if (balance.mon === 0n) return "Network fees aren’t covered yet. Add MON from Overview.";
-  if (swap) {
-    if (!tokens.pair) return "CTK conversion is unavailable.";
-    if (tokens.pair.paused) return "Agora’s pair is paused. Send in AUSD instead.";
-    if (!balance.approved) return "This account isn’t approved for Agora Instant Settlement.";
-    if (balance.other < payment.units) return "Insufficient " + tokens.pair.otherSymbol + " balance.";
-  } else if (balance.ausd < payment.value) return "Insufficient AUSD balance.";
-  return "";
+export function fundingError(payment, tokens, balance, hidden = false) {
+  const fees = balance.mon === 0n || balance.mon < (balance.fee ?? 0n)
+    ? "Network fees aren’t covered. Add test MON from Overview." : "";
+  if (payment.via !== "agora") return fees || (balance.ausd < payment.value ? "Insufficient AUSD balance." : "");
+  if (!tokens.pair) return "CTK conversion is unavailable. You can still send AUSD.";
+  const issues = [];
+  const { other, approved, paused, allowance } = balance;
+  if (other == null) issues.push("Unable to check your CTK balance. Try again.");
+  else if (payment.units && other < payment.units) {
+    const amount = (units) => formatUnits(units, tokens.pair.otherDecimals);
+    issues.push(hidden ? "Insufficient CTK balance." :
+      "Insufficient CTK. You have " + amount(other) + " CTK and need " + amount(payment.units) + " CTK.");
+  }
+  if (fees) issues.push(fees);
+  if (balance.feeError) issues.push(balance.feeError);
+  if (paused) issues.push("Agora’s CTK conversion is paused.");
+  if (approved === false) issues.push("This account isn’t approved for Agora Instant Settlement. Use AUSD instead.");
+  if (paused == null || approved == null || allowance == null)
+    issues.push("Couldn’t verify all CTK permissions. Try again.");
+  return issues.join(" ");
 }
 
 // The pair only quotes exact input. Start at the one-token rate and refine

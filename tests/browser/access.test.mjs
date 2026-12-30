@@ -63,6 +63,10 @@ test("sign-in cancellation, unavailable credential, non-sensitive errors, picker
   await heading("Sign-in cancelled");
   await change({ failure: "NotAllowedError" });
   await click("Try again");
+  await heading("Couldn’t sign in");
+  await page.getByText(/couldn’t complete authentication/).waitFor();
+  await change({ failure: "NotFoundError" });
+  await click("Try again");
   await heading("Passkey unavailable");
   await page.getByText(/can’t restore your account/).waitFor();
   await change({ failure: "SecurityError" });
@@ -75,7 +79,7 @@ test("sign-in cancellation, unavailable credential, non-sensitive errors, picker
   await change({ readFailure: false });
   await click("Try again");
   await page.getByText("$250.00").waitFor();
-  assert.equal(await state("prompts"), 4);
+  assert.equal(await state("prompts"), 5);
   assert.equal(await state("discovery"), true);
   assert.deepEqual(await state("writes"), []);
 });

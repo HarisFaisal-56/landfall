@@ -10,6 +10,175 @@ const other = "0x" + "9".repeat(40);
 const hash = "0x" + "d".repeat(64);
 const request = origin + "/fixture?to=" + recipient + "&amount=12.50";
 
+async function backgroundExpiry(page, minutes = 16) {
+  await page.evaluate((minutes) => {
+    Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+    const now = Date.now() + minutes * 60000;
+    Date.now = () => now;
+    delete document.hidden;
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, minutes);
+}
+
+test("review survives hidden balances and background expiry, cancellation and retry recheck funds", async (t) => {
+  const { page, click, login, enter, change, writes, amount, address } = await setup(t);
+  await login();
+  await click("Hide amounts");
+  await enter("5");
+  await click("Review payment");
+  await backgroundExpiry(page);
+  await change({ failure: "AbortError", empty: true });
+  await click("Unlock with passkey");
+  await page.getByText("Sign-in cancelled").waitFor();
+  await change({ failure: null });
+  await click("Try again");
+  await page.getByText(/Payment details restored/).waitFor();
+  assert.equal(await amount.inputValue(), "5");
+  assert.equal(await address.inputValue(), recipient);
+  await click("Review payment");
+  await page.getByText("Insufficient AUSD balance.").waitFor();
+  assert.deepEqual(await writes(), []);
+});
+
+test("a real quote timeout before expiry retains CTK intent but newly denied access blocks review", async (t) => {
+  const { page, click, button, login, enter, change, writes } = await setup(t);
+  await page.clock.install();
+  await login();
+  await enter("5");
+  await page.getByRole("switch").click();
+  await click("Review payment");
+  await page.clock.fastForward(61000);
+  await page.getByText(/quote expired/).waitFor();
+  await page.clock.fastForward(15 * 60000);
+  await page.getByText(/New quote required/).waitFor();
+  await change({ approved: false, percent: 50 });
+  await click("Confirm with passkey");
+  await page.getByText(/1 AUSD ≈ 2 CTK/).waitFor();
+  await page.getByText(/isn’t approved/).waitFor();
+  assert.ok(await button("Review payment").isDisabled());
+  assert.deepEqual(await writes(), []);
+});
+
+test("network mismatch, manual lock and explicit cancellation discard unsubmitted drafts", async (t) => {
+  const { page, click, login, enter, change, writes, amount } = await setup(t);
+  await login();
+  await enter("5");
+  await click("Review payment");
+  await backgroundExpiry(page);
+  await click("Cancel");
+  await click("Unlock with passkey");
+  await click("Send");
+  assert.equal(await amount.inputValue(), "");
+  await click("Back to home");
+  await enter("5");
+  await click("Review payment");
+  await click("Lock now");
+  await page.getByText(/Locking cleared/).waitFor();
+  await click("Unlock with passkey");
+  await enter("5");
+  await click("Review payment");
+  await backgroundExpiry(page);
+  await change({ chainId: 1 });
+  await click("Confirm with passkey");
+  await page.getByText(/couldn’t be restored/).waitFor();
+  await click("Send");
+  assert.equal(await amount.inputValue(), "");
+  assert.deepEqual(await writes(), []);
+});
+
+test("ambiguous 99 over 98 passkey rejection never submits or loses the intended payment", async (t) => {
+  const { page, click, login, enter, button, change, writes } = await setup(t);
+  await login();
+  await enter("2");
+  await change({ result: "success" });
+  await click("Review payment");
+  await click("Send $2.00");
+  await click("Back to overview");
+  await enter("99");
+  await click("Review payment");
+  await page.getByText(/\$98 remaining/).waitFor();
+  await click("Continue with passkey");
+  await change({ failure: "NotAllowedError" });
+  await button("Confirm with passkey").evaluate((el) => { el.click(); el.click(); });
+  await page.getByText(/couldn’t complete authentication/).waitFor();
+  assert.doesNotMatch(await page.locator("main").innerText(), /localhost|https|cancelled|Internal/);
+  assert.equal(await page.evaluate(() => window.paymentTest.prompts), 2);
+  await change({ failure: "AbortError" });
+  await click("Confirm with passkey");
+  await page.getByText(/Authentication cancelled/).waitFor();
+  assert.deepEqual(await writes(), [["transfer", recipient, "2000000"]]);
+});
+
+test("zero CTK, missing MON, denied access and failed role reads remain distinct and block authorization", async (t) => {
+  const { page, click, login, enter, button, change, writes, amount, address } = await setup(t, sizes.mobile);
+  await change({ other: "0", mon: "0", gasDisabled: true, approved: false, percent: 100 });
+  await login();
+  await enter("5");
+  await page.getByRole("switch").click();
+  await page.getByText(/Insufficient CTK/).waitFor();
+  const issues = page.locator("#estimate .paymentProblem");
+  assert.match(await issues.innerText(), /0 CTK.*5 CTK.*MON.*isn’t approved/);
+  assert.ok(await button("Review payment").isDisabled());
+  await change({ mon: "1", roleError: true });
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await click("Retry");
+  await page.getByText(/Couldn’t verify all/).waitFor();
+  assert.match(await issues.innerText(), /Insufficient CTK/);
+  assert.doesNotMatch(await issues.innerText(), /isn’t approved|MON/);
+  await change({ other: null });
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await page.getByText(/Unable to check your CTK/).waitFor();
+  assert.doesNotMatch(await issues.innerText(), /You have 0/);
+  await page.getByRole("switch").click();
+  assert.equal(await amount.inputValue(), "5");
+  assert.equal(await address.inputValue(), recipient);
+  assert.ok(await button("Review payment").isEnabled());
+  assert.deepEqual(await writes(), []);
+});
+
+test("an eligible CTK payer must cover the next estimated fee even with nonzero MON", async (t) => {
+  const { page, login, enter, click, change, writes, button } = await setup(t);
+  await change({ fee: 2, mon: "1" });
+  await login();
+  await enter("5");
+  await page.getByRole("switch").click();
+  await page.getByText(/Network fees aren’t covered/).waitFor();
+  assert.ok(await button("Review payment").isDisabled());
+  assert.equal(await page.evaluate(() => window.paymentTest.estimate), "swapExactTokensForTokens");
+  await change({ fee: 1 });
+  await click("Retry");
+  await click("Review payment");
+  await change({ fee: 3 });
+  await click("Pay with CTK");
+  await page.getByText(/Network fees aren’t covered/).first().waitFor();
+  assert.deepEqual(await writes(), []);
+});
+
+test("delayed role read and input edits cannot authorize a stale or newly blocked payment", async (t) => {
+  const { page, button, change, login, enter, amount, address, click, writes } = await setup(t);
+  await change({ delayRole: true, percent: 100, other: "5000000" });
+  await login();
+  await enter("1");
+  await page.getByRole("switch").click();
+  await page.waitForFunction(() => !!window.paymentTest.resumeRole);
+  assert.ok(await button("Getting quote…").isDisabled());
+  await change({ delayRole: false, approved: false });
+  await amount.fill("5");
+  await address.fill(other);
+  await page.getByText(/isn’t approved/).waitFor();
+  await page.evaluate(() => window.paymentTest.resumeRole());
+  assert.ok(await button("Review payment").isDisabled());
+  await change({ approved: true, allowance: "0" });
+  await click("Retry");
+  await click("Review payment");
+  await page.getByText(/Approve 5.00 CTK first/).waitFor();
+  await change({ paused: true });
+  await click("Pay with CTK");
+  await page.getByText(/conversion is paused/).first().waitFor();
+  assert.deepEqual(await writes(), []);
+});
+
 async function setup(t, viewport = sizes.desktop) {
   const browser = await openBrowser(t);
   const page = await paymentPage(browser, { viewport, colorScheme: "light" }, true);
@@ -249,7 +418,7 @@ test("QR pixels track edits, clearing and A–B–A account switching at 320px",
     await click("Receive");
     const link = origin + "/fixture?to=" + account;
     assert.equal(await decodeQR(page), link);
-    await click("Amount and sharing options");
+    await click("Request a specific amount");
     for (const amount of ["1.01", "0.000001", ""]) {
       await page.locator("#requestAmount").fill(amount);
       await click("Switch theme");

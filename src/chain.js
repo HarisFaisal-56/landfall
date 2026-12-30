@@ -23,19 +23,19 @@ export async function loadTokens() {
   ]);
   let pair = null;
   try {
-    const [t0, t1, paused] = await Promise.all([
+    const [t0, t1] = await Promise.all([
       read(AGORA.pair, pairAbi, "token0"),
       read(AGORA.pair, pairAbi, "token1"),
-      read(AGORA.pair, pairAbi, "isPaused").catch(() => false),
     ]);
     const other = t0.toLowerCase() === AGORA.ausd.toLowerCase() ? t1 : t0;
     const hasAusd = [t0, t1].some((t) => t.toLowerCase() === AGORA.ausd.toLowerCase());
     if (hasAusd) {
       const [d, s] = await Promise.all([
         read(other, erc20Abi, "decimals"),
-        read(other, erc20Abi, "symbol").catch(() => "CTK"),
+        read(other, erc20Abi, "symbol"),
       ]);
-      pair = { address: AGORA.pair, other, otherDecimals: Number(d), otherSymbol: s, paused };
+      if (s === "CTK" && d === 18 && ausdDecimals === 6)
+        pair = { address: AGORA.pair, other, otherDecimals: d, otherSymbol: s };
     }
   } catch {
     pair = null; // pair not reachable at this address; the app still sends AUSD directly
@@ -48,12 +48,20 @@ export async function loadBalances(me, tokens) {
     read(AGORA.ausd, erc20Abi, "balanceOf", [me]),
     publicClient.getBalance({ address: me }),
   ];
-  if (tokens.pair) {
-    tasks.push(read(tokens.pair.other, erc20Abi, "balanceOf", [me]));
-    tasks.push(read(tokens.pair.address, pairAbi, "hasRole", ["APPROVED_SWAPPER", me]).catch(() => false));
-  }
-  const [ausd, mon, other = 0n, approved = false] = await Promise.all(tasks);
-  return { ausd, mon, other, approved };
+  if (tokens.pair) tasks.push(read(tokens.pair.other, erc20Abi, "balanceOf", [me]).catch(() => null));
+  const [ausd, mon, other = null] = await Promise.all(tasks);
+  return { ausd, mon, other };
+}
+
+/** Account-specific pair permissions. Unknown reads block payment independently
+ * of an explicit denial. ERC-20 allowance is separate from the swapper role. */
+export async function loadEligibility(me, { pair }) {
+  const [approved, paused, allowance] = await Promise.all([
+    read(pair.address, pairAbi, "hasRole", ["APPROVED_SWAPPER", me]).catch(() => null),
+    read(pair.address, pairAbi, "isPaused").catch(() => null),
+    read(pair.other, erc20Abi, "allowance", [me, pair.address]).catch(() => null),
+  ]);
+  return { approved, paused, allowance };
 }
 
 /** How much AUSD the recipient gets for `amountIn` of the pair's other token. */
@@ -66,6 +74,26 @@ export async function quoteOtherToAusd(tokens, amountIn) {
 export async function agoraRate(tokens) {
   const one = parseUnits("1", tokens.pair.otherDecimals);
   return quoteOtherToAusd(tokens, one);
+}
+
+function swapCall(pair, to, units, minimum) {
+  const deadline = BigInt(Math.floor(Date.now() / 1000) + 300);
+  return {
+    address: pair.address, abi: pairAbi, functionName: "swapExactTokensForTokens",
+    args: [units, minimum, [pair.other, AGORA.ausd], to, deadline],
+  };
+}
+
+// Estimate only the next possible call. Until approval is mined the pair
+// cannot simulate a swap, so the swap must be checked again afterwards.
+export async function estimateCtkFee(me, { pair }, to, units, value, allowance) {
+  const call = allowance < units
+    ? { address: pair.other, abi: erc20Abi, functionName: "approve", args: [pair.address, units] }
+    : swapCall(pair, to, units, value);
+  const [gas, price] = await Promise.all([
+    publicClient.estimateContractGas({ ...call, account: me }), publicClient.getGasPrice(),
+  ]);
+  return gas * price;
 }
 
 /**
@@ -103,11 +131,13 @@ export async function sendViaInstantSettlement(wallet, tokens, to, amountIn, sli
   const me = wallet.account.address;
   const allowance = await read(tokens.pair.other, erc20Abi, "allowance", [me, tokens.pair.address]);
   if (allowance < amountIn) {
+    if (review?.needsApproval === false) throw Error("Approval changed");
     review?.checkSession();
     const h = await wallet.writeContract({ address: tokens.pair.other, abi: erc20Abi, functionName: "approve", args: [tokens.pair.address, amountIn] });
     const approval = await publicClient.waitForTransactionReceipt({ hash: h, pollingInterval: 150 });
     if (approval.status !== "success") throw new Error("Token approval was reverted. No payment was submitted.");
     if (approval.transactionHash?.toLowerCase() !== h.toLowerCase()) throw new Error("Approval confirmation unavailable.");
+    await review?.revalidate?.();
   }
   const quoted = await quoteOtherToAusd(tokens, amountIn);
   if (review) {
@@ -115,16 +145,9 @@ export async function sendViaInstantSettlement(wallet, tokens, to, amountIn, sli
     if (review.value !== quoted) throw new Error("The CTK rate changed. Review a new quote before paying.");
   }
   const minOut = (quoted * (10000n - slippageBps)) / 10000n;
-  const deadline = BigInt(Math.floor(Date.now() / 1000) + 300);
-
   const t0 = performance.now();
   review?.onSubmitting?.();
-  const hash = await wallet.writeContract({
-    address: tokens.pair.address,
-    abi: pairAbi,
-    functionName: "swapExactTokensForTokens",
-    args: [amountIn, minOut, [tokens.pair.other, AGORA.ausd], to, deadline],
-  });
+  const hash = await wallet.writeContract(swapCall(tokens.pair, to, amountIn, minOut));
   const receipt = await paymentReceipt(hash, "swap", review?.onBroadcast);
   return { hash, ms: performance.now() - t0, received: quoted, logs: receipt.logs };
 }
